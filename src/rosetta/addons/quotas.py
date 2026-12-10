@@ -95,7 +95,6 @@ import re
 import time
 import unicodedata
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -692,6 +691,7 @@ FORM = """
 
 def _origin_of(url: str) -> str:
     """scheme://host[:port] of a URL, lowercased; "" when it has none."""
+    from urllib.parse import urlsplit  # local: keeps the module's line numbers
     p = urlsplit(url.strip())
     if not p.scheme or not p.netloc:
         return ""
