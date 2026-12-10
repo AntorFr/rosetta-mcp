@@ -88,6 +88,7 @@ Tool descriptions are in French - runtime UX for the household agents.
 """
 
 import asyncio
+import html
 import logging
 import os
 import re
@@ -126,7 +127,6 @@ API = "https://api.anthropic.com"
 TOKEN_URL = f"{API}/v1/oauth/token"
 USAGE_URL = f"{API}/api/oauth/usage"
 PROFILE_URL = f"{API}/api/oauth/profile"
-
 CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 OAUTH_BETA = "oauth-2025-04-20"
 
@@ -699,7 +699,7 @@ async def enroll(request):
 
     if request.method == "GET":
         return enrol_page(
-            "quotas", "📊", f"Enrôler un abonnement pour « {sub} »",
+            "quotas", "📊", f"Enrôler un abonnement pour « {html.escape(sub, quote=False)} »",
             "Collez le jeton de renouvellement d'un login Claude. Il reste sur le "
             "serveur : les agents ne le voient jamais.", extra=FORM)
 
@@ -728,7 +728,8 @@ async def enroll(request):
         # Put back exactly what was there, including "nothing".
         _write_user(sub, previous)
         _token_cache.pop(_key(sub, "claude"), None)
-        return enrol_page("quotas", "⚠️", "Jeton refusé", probe["error"],
+        return enrol_page("quotas", "⚠️", "Jeton refusé",
+                          html.escape(str(probe["error"]), quote=False),
                           extra=FORM, status=400)
 
     _usage_cache[_key(sub, "claude")] = (probe, time.time())

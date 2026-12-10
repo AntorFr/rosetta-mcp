@@ -51,6 +51,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import html
 import json
 import logging
 import os
@@ -842,7 +843,7 @@ async def callback(request):
     if r.status_code != 200 or not data.get("access_token"):
         detail = data.get("error_description") or data.get("error") or f"HTTP {r.status_code}"
         return _page("🛑", "Échange refusé par GitHub",
-                     f"Détail : {detail}. Reprendre depuis /github/enroll.", 502)
+                     f"Détail : {html.escape(str(detail), quote=False)}. Reprendre depuis /github/enroll.", 502)
     if not data.get("refresh_token"):
         return _page("⚙️", "Jetons non expirants",
                      "GitHub n'a pas délivré de refresh token. Activer « Expire user "
@@ -855,7 +856,7 @@ async def callback(request):
     os.chmod(path, 0o600)
     _token_cache.pop(sub, None)
     return _page("🔏", "Compte enrôlé",
-                 f"Le compte GitHub de <b>{sub}</b> est désormais au service de la maison. "
+                 f"Le compte GitHub de <b>{html.escape(sub, quote=False)}</b> est désormais au service de la maison. "
                  "Cette page peut être fermée.")
 
 

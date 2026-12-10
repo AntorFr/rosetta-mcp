@@ -32,6 +32,7 @@ Tool descriptions are in French - runtime UX for the household agents.
 """
 
 import asyncio
+import html
 import logging
 import os
 import re
@@ -783,7 +784,7 @@ async def callback(request):
     if data.get("status") != STATUS_OK or not body.get("refresh_token"):
         detail = data.get("error") or f"status {data.get('status', r.status_code)}"
         return _page("🛑", "Échange refusé par Withings",
-                     f"Détail : {detail}. Reprendre depuis /withings/enroll.", 502)
+                     f"Détail : {html.escape(str(detail), quote=False)}. Reprendre depuis /withings/enroll.", 502)
     _write_user(sub, {
         "sub": sub,
         "userid": body.get("userid"),
@@ -793,7 +794,7 @@ async def callback(request):
     })
     _token_cache.pop(sub, None)
     return _page("⚖️", "Compte enrôlé",
-                 f"Le compte Withings de <b>{sub}</b> est désormais au service de la maison. "
+                 f"Le compte Withings de <b>{html.escape(sub, quote=False)}</b> est désormais au service de la maison. "
                  "Cette page peut être fermée.")
 
 

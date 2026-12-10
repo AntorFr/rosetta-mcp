@@ -43,6 +43,7 @@ Tool descriptions are in French - runtime UX for the household agents.
 
 import asyncio
 import base64
+import html
 import json
 import logging
 import os
@@ -1350,7 +1351,7 @@ async def callback(request):
         data = r.json()
     if r.status_code != 200 or not data.get("refresh_token"):
         detail = data.get("error", f"HTTP {r.status_code}") if isinstance(data, dict) else r.status_code
-        return _page("🛑", "Échange refusé par Google", f"Détail : {detail}. Reprendre depuis /google/enroll.", 502)
+        return _page("🛑", "Échange refusé par Google", f"Détail : {html.escape(str(detail), quote=False)}. Reprendre depuis /google/enroll.", 502)
     os.makedirs(os.path.join(_data_dir(), "users"), exist_ok=True)
     path = _user_file(sub)
     with open(path, "w") as f:
@@ -1363,7 +1364,7 @@ async def callback(request):
     os.chmod(path, 0o600)
     _token_cache.pop(sub, None)
     return _page("🔏", "Compte enrôlé",
-                 f"Le compte Google de <b>{sub}</b> est désormais au service de la maison. "
+                 f"Le compte Google de <b>{html.escape(sub, quote=False)}</b> est désormais au service de la maison. "
                  "Cette page peut être fermée.")
 
 
