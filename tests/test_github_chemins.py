@@ -8,7 +8,6 @@ aucun réseau.
 
 import asyncio
 import json
-from urllib.parse import unquote
 
 import httpx
 import pytest
