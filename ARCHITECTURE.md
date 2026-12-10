@@ -524,3 +524,66 @@ is exercised at the tag, and a branch push builds nothing); attesting inside the
 CI: no GitHub job plays lint or tests, on pull requests or elsewhere; the verdict a branch gets
 is the attestation of its head, and the passages of the README (Development) and
 `docs/parcours.md` P-1 that describe the `test` job or a CI verdict are rewritten with it.
+
+## Decisions of the `rosetta-dependances` slice
+
+Production dependencies at their latest version and frozen; the addons ported to `mcp` 2.x; a
+size limit of Rosetta's own on the addons' JSON-RPC requests. The behaviour of the tools does not
+change (`tests/surface.json` unchanged).
+
+### AD-dependances-1 — One versioned lock file, generated, and the image installs from it alone
+`requirements.lock` at the root of the repository lists every production dependency, direct and
+transitive, as `name==version` with the hashes of every distribution file (`--require-hashes`),
+for all platforms (`uv pip compile pyproject.toml --universal --generate-hashes -o
+requirements.lock`; the command is written at the head of the file). The `Dockerfile` build
+stage installs `pip install --no-cache-dir --require-hashes -r requirements.lock`, then
+`pip install --no-cache-dir --no-deps .` for Rosetta itself: two builds of one commit install
+the same files, and a version or a file nobody locked fails the build instead of entering it. The
+`dev` extra is not locked (the tests are not what holds the credentials). `pyproject.toml` keeps
+floors (`>=`) for the direct dependencies, raised to the locked versions, and loses the `mcp<2`
+cap. A test (`tests/test_dependances.py`, offline) reads the files: every line of the lock is an
+exact `==` with a hash; every direct dependency of `pyproject.toml` is in the lock at a version
+satisfying its floor; the `Dockerfile` installs from the lock with `--require-hashes` and
+never `pip install .` alone. Rejected: `pip freeze` (no hashes, the build platform's own
+resolution); pinning `==` in `pyproject.toml` only (transitive dependencies stay free, which is
+the hole); a lock tool added to the image (the lock is generated at the workstation, the image
+only reads it).
+
+### AD-dependances-2 — Bumping is a deliberate act, written in the docs
+To bump: regenerate the lock with the command above (`-P <name>` for one package, no flag for
+all), read the diff, run the suite, commit. No bot, no scheduled update (out of scope).
+`yt-dlp` follows the same rule (R-3, option B, decided by the operator on 2026-12-11): frozen,
+and bumped on purpose when `verbatim` stops answering — `docs/recommandations.md` R-3 and the
+comment in `pyproject.toml` say so. The `README.md` (Development) states where the versions are
+frozen and how to bump them.
+
+### AD-dependances-3 — The `mcp` 2.x port is confined to `_common.new_server` and `main`
+In `mcp` 2.x `FastMCP` is `MCPServer` (`mcp.server.mcpserver`), and the transport settings
+`streamable_http_path`, `stateless_http` and `transport_security` leave the constructor: they are
+arguments of `streamable_http_app()`. No addon builds the server itself (they all call
+`_common.new_server`) and none imports `mcp` otherwise, so: `new_server(name)` returns an
+`MCPServer(name)`; `main._build_mounts` calls `streamable_http_app(streamable_http_path="/",
+stateless_http=True, transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))`
+(the reason for the last one stays in the docstring: the JWT layer is the protection); the
+session manager exists only once that app is built, which `create_app` already does before the
+lifespan starts. The addon contract in the `main.py` docstring is rewritten accordingly. The
+tool decorators, names, arguments and schemas stay as they are: if the 2.x schema generation
+changes a published schema, the addon is adjusted to keep it, never the snapshot. A schema that
+cannot be kept is a change of behaviour, so a question for the operator, not a snapshot update.
+Other `mcp` 2.x changes the addons hit (found by the suite and a read of the migration guide) are
+fixed in the addon, without touching a tool's behaviour.
+
+### AD-dependances-4 — Rosetta refuses an addon request over 4 MiB itself, before reading it
+The hub's own ASGI layer (in `auth.py` beside `BearerJWTMiddleware`, or a thin layer around it —
+the developer's call) refuses with `413` any request to an addon mount over 4 MiB
+(`4 * 1024 * 1024`, the Tessera gateway's own ceiling): by `Content-Length` when it is declared,
+and by counting the bytes received when it is not (chunked), stopping at the limit without
+buffering the rest. It applies before the token check, so no request of that size is buffered
+for anyone, and to every path except `/git/` (its routes keep their own bounds: packs stream and
+are bounded elsewhere), `/health` and `/.well-known/`. The `MCPServer` is also given the same
+`max_request_body_size`, as a second line, rather than relying on the library's default. The limit is a
+constant with its reason in a comment; no environment variable (nothing to tune: the gateway is the
+reference). A test posts `4 MiB + 1` bytes, declared and chunked, and gets `413`, and checks that the
+body was not read to the end; it fails on `main` as it stands. A request at the limit still passes.
+Rejected: relying on `mcp` 2.x's default (a library default is not Rosetta's refusal, and moves
+with the library); a limit on `/git/` (changes the push of large packs).
