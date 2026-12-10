@@ -40,7 +40,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from ._common import http_client, new_server
-from .github import _access_token, _api, _current_sub, _slug
+from .github import _access_token, _api, _current_sub, _ref, _slug
 
 mcp = new_server("git")
 
@@ -84,7 +84,14 @@ _COMMAND = re.compile(rb"^([0-9a-f]{40}) ([0-9a-f]{40}) ([^\x00\n]+)")
 def _allowed_repos() -> set[str] | None:
     """Optional allowlist (`owner/name`, comma-separated). None = no restriction."""
     raw = os.environ.get("ROSETTA_GIT_REPOS", "").strip()
-    return {_slug(r.strip()) for r in raw.split(",") if r.strip()} or None
+    slugs = set()
+    for r in raw.split(","):
+        if r.strip():
+            try:
+                slugs.add(_slug(r.strip()))
+            except ValueError:
+                continue  # une entrée invalide n'autorise rien
+    return slugs or None
 
 
 def _refuse(message: str, status: int = 403) -> JSONResponse:
@@ -155,6 +162,10 @@ def _check_commands(commands: list[tuple[str, str, str]]) -> str | None:
                     "Passer par l'interface GitHub si c'est vraiment voulu.")
         if not ref.startswith(("refs/heads/", "refs/tags/")):
             return f"ref « {ref} » hors périmètre : seuls refs/heads/* et refs/tags/* passent."
+        try:
+            _ref(ref)
+        except ValueError as exc:
+            return str(exc)
         if ref.startswith("refs/tags/") and old != _ZERO:
             # A tag is a release marker: creating one is fine, moving one rewrites
             # what a published image was built from.
@@ -210,7 +221,10 @@ def _report(caps: set[bytes], ref: str, reason: str | None = None):
 
 
 def _repo_of(request: Request) -> tuple[str, JSONResponse | None]:
-    slug = _slug(request.path_params["repo"])
+    try:
+        slug = _slug(request.path_params["repo"])
+    except ValueError as exc:
+        return "", _refuse(str(exc), status=400)
     allowed = _allowed_repos()
     if allowed is not None and slug not in allowed:
         return slug, _refuse(f"dépôt « {slug} » hors de ROSETTA_GIT_REPOS.")
@@ -343,7 +357,7 @@ async def _promote(slug: str, command, caps: set[bytes], rest_of_stream, buffere
         return _report(caps, ref, f"GitHub a refusé le pack (HTTP {landed.status_code}).")
 
     try:
-        promoted = await _api("PATCH", f"/repos/{slug}/git/refs/{ref[len('refs/'):]}",
+        promoted = await _api("PATCH", f"/repos/{slug}/git/refs/{_ref(ref[len('refs/'):])}",
                               json={"sha": new, "force": False})
         if "error" in promoted:
             detail = promoted["error"]
@@ -429,7 +443,10 @@ async def git_remote(repo: str) -> dict:
     helper `git-credential-rosetta` (côté pod) qui décide si la demande part.
     """
     base = os.environ.get("ROSETTA_EXTERNAL_URL", "").rstrip("/")
-    slug = _slug(repo)
+    try:
+        slug = _slug(repo)
+    except ValueError as exc:
+        return {"error": str(exc)}
     allowed = _allowed_repos()
     if allowed is not None and slug not in allowed:
         return {"error": f"dépôt « {slug} » hors de ROSETTA_GIT_REPOS."}

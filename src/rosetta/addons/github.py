@@ -56,7 +56,7 @@ import logging
 import os
 import re
 import time
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 from starlette.responses import RedirectResponse
@@ -220,9 +220,38 @@ def _owner() -> str:
     return os.environ.get("GITHUB_OWNER", "AntorFr")
 
 
+_NOM = re.compile(r"[A-Za-z0-9._-]+")
+_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+
+
 def _slug(repo: str) -> str:
-    """« nom » ou « owner/nom » -> « owner/nom »."""
-    return repo if "/" in repo else f"{_owner()}/{repo}"
+    """« nom » ou « owner/nom » -> « owner/nom », validé : le slug est inséré
+    tel quel dans le chemin de l'API, un `..`, `?` ou `#` y atteindrait une
+    autre route avec le jeton de l'App. Lève ValueError sinon."""
+    slug = repo if "/" in repo else f"{_owner()}/{repo}"
+    parts = slug.split("/")
+    if len(parts) != 2 or any(not _NOM.fullmatch(p) or p in (".", "..") for p in parts):
+        raise ValueError(f"dépôt « {repo} » invalide : « owner/nom » attendu, "
+                         "caractères autorisés A-Z a-z 0-9 . _ -")
+    return slug
+
+
+def _chemin(chemin: str) -> str:
+    """Chemin de fichier prêt pour l'URL : encodé, `/` conservé. Refuse un
+    segment `.`/`..` et les caractères de contrôle."""
+    if _CONTROLE.search(chemin) or "\\" in chemin or any(
+            seg in (".", "..") for seg in chemin.split("/")):
+        raise ValueError(f"chemin « {chemin!r} » refusé : `..`, `.`, `\\` ou caractère de contrôle.")
+    return quote(chemin, safe="/")
+
+
+def _ref(ref: str) -> str:
+    """Ref (branche, tag, sha) prête pour l'URL. Refuse ce que git interdit
+    dans un nom de ref, plus `?` et `#` qui changeraient la route."""
+    if (_CONTROLE.search(ref) or ".." in ref or "\\" in ref
+            or any(c in ref for c in "?#") or any(seg == "." for seg in ref.split("/"))):
+        raise ValueError(f"ref « {ref!r} » refusée : `..`, `?`, `#`, `\\` ou caractère de contrôle.")
+    return quote(ref, safe="/")
 
 
 # --------------------------------------------------------------------------
@@ -246,7 +275,7 @@ async def repo_list(limit: int = 100) -> dict:
 async def repo_file(repo: str, chemin: str, ref: str = "") -> dict:
     """Lit un fichier texte d'un dépôt. `ref` = branche, tag ou sha (défaut : branche par défaut)."""
     params = {"ref": ref} if ref else {}
-    data = await _api("GET", f"/repos/{_slug(repo)}/contents/{chemin}", params=params)
+    data = await _api("GET", f"/repos/{_slug(repo)}/contents/{_chemin(chemin)}", params=params)
     if "error" in data:
         return data
     if isinstance(data, list):
@@ -264,7 +293,7 @@ async def repo_file(repo: str, chemin: str, ref: str = "") -> dict:
 async def repo_tree(repo: str, ref: str = "", sous_dossier: str = "") -> dict:
     """Arborescence d'un dépôt à un ref donné (récursive, fichiers seuls)."""
     ref = ref or "HEAD"
-    data = await _api("GET", f"/repos/{_slug(repo)}/git/trees/{ref}", params={"recursive": "1"})
+    data = await _api("GET", f"/repos/{_slug(repo)}/git/trees/{_ref(ref)}", params={"recursive": "1"})
     if "error" in data:
         return data
     chemins = [n["path"] for n in data.get("tree", []) if n.get("type") == "blob"]
@@ -538,7 +567,7 @@ async def repo_commit(repo: str, message: str, fichiers: list[dict],
             return meta
         branche = meta.get("default_branch", "main")
 
-    ref = await _api("GET", f"/repos/{slug}/git/ref/heads/{branche}")
+    ref = await _api("GET", f"/repos/{slug}/git/ref/heads/{_ref(branche)}")
     if "error" in ref:
         return ref
     base_sha = dig(ref, "object", "sha")
@@ -571,7 +600,7 @@ async def repo_commit(repo: str, message: str, fichiers: list[dict],
     if "error" in nouveau:
         return nouveau
 
-    maj = await _api("PATCH", f"/repos/{slug}/git/refs/heads/{branche}",
+    maj = await _api("PATCH", f"/repos/{slug}/git/refs/heads/{_ref(branche)}",
                      json={"sha": nouveau["sha"], "force": False})
     if "error" in maj:
         return maj
@@ -593,13 +622,14 @@ async def repo_tag(repo: str, tag: str, sha: str = "", branche: str = "") -> dic
     slug = _slug(repo)
     if not tag.strip():
         return {"error": "nom de tag vide."}
+    _ref(tag)  # validation seule : le tag voyage dans le corps JSON
     if not sha:
         if not branche:
             meta = await _api("GET", f"/repos/{slug}")
             if "error" in meta:
                 return meta
             branche = meta.get("default_branch", "main")
-        ref = await _api("GET", f"/repos/{slug}/git/ref/heads/{branche}")
+        ref = await _api("GET", f"/repos/{slug}/git/ref/heads/{_ref(branche)}")
         if "error" in ref:
             return ref
         sha = dig(ref, "object", "sha")
