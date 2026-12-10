@@ -35,9 +35,11 @@ Outils (descriptions en français — voir README) :
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import re
+import socket
 import time
 import unicodedata
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -80,7 +82,68 @@ _cache: dict[tuple, tuple[float, dict]] = {}
 
 
 def _client() -> httpx.AsyncClient:
-    return http_client(_transport, follow_redirects=True)
+    # Les redirections sont suivies à la main (`_get`) : chaque saut est contrôlé.
+    return http_client(_transport, follow_redirects=False)
+
+
+# ── garde d'adresse : le hub ne requête pas son propre réseau ──────────────
+# Limite connue : yt-dlp résout lui-même l'hôte après ce contrôle (rebond DNS).
+
+REDIRECTIONS_MAX = 5
+_REFUS = "adresse refusée : seules les adresses http(s) publiques sont acceptées."
+
+
+def _resoudre(hote: str) -> list[str]:
+    """Les adresses d'un hôte. Couture de test. Un hôte qui ne résout pas
+    n'a aucune adresse à atteindre : il n'est pas refusé ici, la requête
+    échouera d'elle-même."""
+    try:
+        return [i[4][0] for i in socket.getaddrinfo(hote, None)]
+    except (socket.gaierror, UnicodeError, OSError):
+        return []
+
+
+def _publique(adresse: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(adresse.split("%")[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_global and not ip.is_multicast
+
+
+def _url_permise_sync(url: str) -> bool:
+    try:
+        p = urlparse(str(url).strip())
+        hote = p.hostname
+    except ValueError:
+        return False
+    if p.scheme.lower() not in ("http", "https") or not hote:
+        return False
+    try:
+        adresses = [str(ipaddress.ip_address(hote))]
+    except ValueError:
+        adresses = _resoudre(hote)
+    return all(_publique(a) for a in adresses)
+
+
+async def _url_permise(url: str) -> bool:
+    return await asyncio.to_thread(_url_permise_sync, url)
+
+
+async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response | None:
+    """GET qui contrôle l'adresse de départ et celle de chaque redirection.
+    `None` : adresse refusée ou trop de sauts (rien d'interne n'a été requêté)."""
+    for _ in range(REDIRECTIONS_MAX + 1):
+        if not await _url_permise(url):
+            return None
+        r = await client.get(url)
+        if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+            url = str(httpx.URL(url).join(r.headers["location"]))
+            continue
+        return r
+    return None
 
 
 # ── la plateforme ──────────────────────────────────────────────────────────
@@ -105,6 +168,8 @@ def _yt_dlp_info(url: str) -> dict:
 
 async def _info(url: str) -> dict | str:
     """La fiche brute, ou une phrase qui dit pourquoi non."""
+    if not await _url_permise(url):
+        return _REFUS
     extract = _extract or _yt_dlp_info
     try:
         # `extract_info` est bloquant (réseau + extracteurs) : dans un thread,
@@ -114,6 +179,10 @@ async def _info(url: str) -> dict | str:
         return ("yt-dlp n'est pas installé dans cette image : impossible de lire "
                 "les sous-titres publiés. Le reste du hub n'est pas concerné.")
     except Exception as e:  # noqa: BLE001 — yt-dlp lève sa propre famille d'erreurs
+        # Seule une adresse publique arrive ici (garde en tête de `_info`) : la
+        # fin du message ne peut plus citer une réponse interne. Le message
+        # complet va au journal, la réponse n'en garde que la dernière ligne.
+        logger.warning("verbatim: extraction échouée: %s", e)
         detail = str(e).strip().splitlines()[-1][:300] if str(e).strip() else type(e).__name__
         return f"cette URL n'a pas pu être lue : {detail}"
 
@@ -167,8 +236,8 @@ async def _texte(client: httpx.AsyncClient, url: str) -> str | None:
     arrive n'est pas du texte, c'est un sommaire d'URLs.
     """
     try:
-        r = await client.get(url)
-        if r.status_code != 200:
+        r = await _get(client, url)
+        if r is None or r.status_code != 200:
             return None
         body = r.text
     except httpx.HTTPError:
@@ -183,11 +252,11 @@ async def _texte(client: httpx.AsyncClient, url: str) -> str | None:
         if not ligne or ligne.startswith("#"):
             continue
         try:
-            seg = await client.get(ligne)
+            seg = await _get(client, ligne)
         except httpx.HTTPError as exc:
             logger.debug("verbatim: segment %s injoignable: %s", ligne, exc)
             continue
-        if seg.status_code == 200:
+        if seg is not None and seg.status_code == 200:
             morceaux.append(seg.text)
     return "\n".join(morceaux) if morceaux else None
 
