@@ -95,6 +95,7 @@ import re
 import time
 import unicodedata
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -689,6 +690,32 @@ FORM = """
 """
 
 
+def _origin_of(url: str) -> str:
+    """scheme://host[:port] of a URL, lowercased; "" when it has none."""
+    p = urlsplit(url.strip())
+    if not p.scheme or not p.netloc:
+        return ""
+    return f"{p.scheme}://{p.netloc}".lower()
+
+
+def _foreign_origin(request) -> bool:
+    """True when a browser says the POST comes from another site.
+
+    `Origin` first, `Referer` otherwise. Neither header: not a browser POST
+    from another site (a browser always sends one of them), so it passes. No
+    `ROSETTA_EXTERNAL_URL`: nothing to compare with, no check.
+    """
+    expected = _origin_of(os.environ.get("ROSETTA_EXTERNAL_URL", ""))
+    if not expected:
+        return False
+    sent = request.headers.get("origin")
+    if sent is None:
+        sent = request.headers.get("referer")
+    if sent is None or not sent.strip():
+        return False
+    return _origin_of(sent) != expected
+
+
 async def enroll(request):
     """GET: the form. POST: probe the pasted credential, then keep it."""
     sub = remote_user(request)
@@ -696,6 +723,10 @@ async def enroll(request):
         return enrol_page("quotas", "🔒", "Identité absente",
                           "Cette page doit être ouverte à travers le portail "
                           "d'authentification.", status=403)
+
+    if request.method == "POST" and _foreign_origin(request):
+        return enrol_page("quotas", "🔒", "Origine refusée",
+                          "Cette requête ne vient pas de ce site.", status=403)
 
     if request.method == "GET":
         return enrol_page(
