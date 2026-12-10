@@ -21,6 +21,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import time
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -70,6 +71,10 @@ _BASIC_CHALLENGE_PREFIXES = ("/git/",)
 # the same Ed25519 key that signs its config bundles, deliberately, so that
 # standing up the hour-H path introduced no new secret anywhere.
 _ALGORITHMS = ["RS256", "PS256", "ES256", "EdDSA"]
+
+# An unknown `kid` never makes the hub refetch an issuer's JWKS more than once
+# per window: the caller is unauthenticated, the IdP must not be amplified to.
+_JWKS_REFRESH_WINDOW = 60.0
 
 # Authelia issues client_credentials tokens with this subject prefix - the
 # discriminant between machine identities and humans.
@@ -213,6 +218,8 @@ class BearerJWTMiddleware:
         self.app = app
         self.config = config
         self._jwks_clients: dict[str, jwt.PyJWKClient] = {}
+        # Per issuer: monotonic time of the last JWKS fetch WE triggered.
+        self._jwks_fetched_at: dict[str, float] = {}
 
     def _claimed_issuer(self, token: str) -> str:
         """The `iss` the token CLAIMS, read without verifying anything.
@@ -245,7 +252,30 @@ class BearerJWTMiddleware:
             uri = next(u for i, u in self.config.trusted_issuers if i == issuer)
             client = jwt.PyJWKClient(uri, cache_keys=True)
             self._jwks_clients[issuer] = client
-        return client.get_signing_key_from_jwt(token).key
+        kid = jwt.get_unverified_header(token).get("kid")
+        # Known kid: served from the client's cache, no network.
+        # The client's own refresh-on-unknown-kid is NOT used: its cooldown
+        # varies with the PyJWT version and only starts after a SUCCESSFUL
+        # fetch. An unknown kid comes from an unauthenticated caller, so the
+        # hub bounds the refresh itself: at most one per _JWKS_REFRESH_WINDOW
+        # per issuer, failures included.
+        first = issuer not in self._jwks_fetched_at
+        if first:
+            self._jwks_fetched_at[issuer] = time.monotonic()
+        key = self._match_kid(client.get_signing_keys(), kid)
+        if key is None and not first:
+            now = time.monotonic()
+            if now - self._jwks_fetched_at[issuer] >= _JWKS_REFRESH_WINDOW:
+                self._jwks_fetched_at[issuer] = now
+                key = self._match_kid(client.get_signing_keys(refresh=True), kid)
+        if key is None:
+            raise jwt.PyJWKClientError(
+                "Unable to find a signing key matching the token kid")
+        return key.key
+
+    @staticmethod
+    def _match_kid(keys, kid):
+        return next((k for k in keys if k.key_id == kid), None)
 
     def _decode(self, token: str, audiences: list[str] | None = None) -> dict:
         issuer = self._claimed_issuer(token) or self.config.issuer
