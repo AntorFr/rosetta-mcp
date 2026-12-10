@@ -53,6 +53,7 @@ from ._common import (
     new_server,
     read_user,
     remote_user,
+    retour_d_un_autre,
     state_codec,
     write_user,
 )
@@ -763,6 +764,9 @@ async def callback(request):
         return _page("⏳", "Flux invalide ou expiré",
                      "Reprendre depuis /withings/enroll — le lien n'est valable que dix minutes.",
                      400)
+    if retour_d_un_autre(request, sub):
+        return _page("🚪", "Accès refusé",
+                     "Ce retour n'appartient pas à la personne connectée : reprendre depuis /withings/enroll.", 403)
     client = _oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)

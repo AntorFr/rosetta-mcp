@@ -65,6 +65,7 @@ from ._common import (
     http_client,
     new_server,
     remote_user,
+    retour_d_un_autre,
     state_codec,
 )
 
@@ -1336,6 +1337,9 @@ async def callback(request):
     sub = _verify_state(state)
     if not sub or not code:
         return _page("⏳", "Flux invalide ou expiré", "Reprendre depuis /google/enroll — le lien n'est valable que dix minutes.", 400)
+    if retour_d_un_autre(request, sub):
+        return _page("🚪", "Accès refusé",
+                     "Ce retour n'appartient pas à la personne connectée : reprendre depuis /google/enroll.", 403)
     client = _oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)

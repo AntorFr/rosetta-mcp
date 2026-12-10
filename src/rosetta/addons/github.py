@@ -62,7 +62,15 @@ from urllib.parse import quote, urlencode
 import httpx
 from starlette.responses import RedirectResponse
 
-from ._common import current_subject, dig, enrol_page, http_client, new_server, remote_user
+from ._common import (
+    current_subject,
+    dig,
+    enrol_page,
+    http_client,
+    new_server,
+    remote_user,
+    retour_d_un_autre,
+)
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -828,6 +836,9 @@ async def callback(request):
     if not sub or not code:
         return _page("⏳", "Flux invalide ou expiré",
                      "Reprendre depuis /github/enroll — le lien n'est valable que dix minutes.", 400)
+    if retour_d_un_autre(request, sub):
+        return _page("🚪", "Accès refusé",
+                     "Ce retour n'appartient pas à la personne connectée : reprendre depuis /github/enroll.", 403)
     client = _oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)

@@ -60,6 +60,17 @@ def remote_user(request) -> str | None:
     return unicodedata.normalize("NFC", value)
 
 
+def retour_d_un_autre(request, sub: str) -> bool:
+    """True si un retour OAuth vient d'un autre navigateur que celui qui l'a commencé.
+
+    Le `state` signé lie le sujet, pas le navigateur qui revient : un `Remote-User`
+    présent et différent du sujet du `state` est refusé. Sans en-tête, ou identique,
+    le retour passe comme avant.
+    """
+    courant = remote_user(request)
+    return courant is not None and courant != sub
+
+
 def current_subject() -> str | None:
     """The calling user's store key from the verified token claims, or None.
 
