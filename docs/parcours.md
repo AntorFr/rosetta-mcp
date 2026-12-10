@@ -44,6 +44,9 @@ standard **without any functional change**. Product behaviour is described in
 - **B-9** — **Invariant**: no functional change. Existing tests pass with their assertions unchanged (tests
   may be *added*; none is weakened or deleted), tool names/schemas, HTTP routes, env
   variable names and defaults, and the image entrypoint are unchanged.
+  *Exception, `rosetta-dependances` (2026-12-11)*: the one assertion of `tests/test_recommandations.py`
+  that requires R-3 to be `open` is changed to admit `accepted` (the operator accepted option B); no other
+  assertion changes.
 
 ## Journeys
 
