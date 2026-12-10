@@ -31,6 +31,7 @@ rewritten history.
 from __future__ import annotations
 
 import base64
+import logging
 import os
 import re
 import uuid
@@ -41,6 +42,8 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from ._common import http_client, new_server
 from .github import _access_token, _api, _current_sub, _ref, _slug
+
+logger = logging.getLogger(__name__)
 
 mcp = new_server("git")
 
@@ -82,16 +85,18 @@ _COMMAND = re.compile(rb"^([0-9a-f]{40}) ([0-9a-f]{40}) ([^\x00\n]+)")
 
 
 def _allowed_repos() -> set[str] | None:
-    """Optional allowlist (`owner/name`, comma-separated). None = no restriction."""
+    """Optional allowlist (`owner/name`, comma-separated). None = variable vide, no restriction."""
     raw = os.environ.get("ROSETTA_GIT_REPOS", "").strip()
+    if not raw:
+        return None
     slugs = set()
     for r in raw.split(","):
         if r.strip():
             try:
                 slugs.add(_slug(r.strip()))
             except ValueError:
-                continue  # une entrée invalide n'autorise rien
-    return slugs or None
+                logger.warning("ROSETTA_GIT_REPOS : entrée invalide ignorée : %r", r.strip())
+    return slugs  # liste configurée : fermée, même sans entrée valide
 
 
 def _refuse(message: str, status: int = 403) -> JSONResponse:
