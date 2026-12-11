@@ -23,8 +23,9 @@ the same file; machine tokens are refused (403) on `identity = "user"` addons.
   Otherwise every other character becomes `_`, the name is cut to 47 characters and a
   suffix `-<16 hex>` (SHA-256 of the exact subject) is added, 64 characters at most: two
   spellings never share a file. A file enrolled under the old name (folded, cut to 64, no
-  suffix) is still read and rewritten there when the new name does not exist yet
-  (`user_file`). The real spelling is in the `sub` key of the record.
+  suffix) is still read and rewritten there when the new name does not exist yet and the `sub`
+  it holds is the same subject, NFC-normalised (`user_file`); another subject that folds to
+  the same name gets its own file. The real spelling is in the `sub` key of the record.
 - **Encoding**: one JSON object, written with `json.dump` (no indentation).
 - **Permissions**: file mode `0600`, set at creation (`open_private` in `_common.py`:
   `os.open(..., 0o600)`, so the file is never readable by others, even briefly). `withings`

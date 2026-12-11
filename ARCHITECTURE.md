@@ -123,7 +123,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   cross-site POST on the `quotas` enrolment form.
 - Verdict: fixed by `rosetta-revue-securite-sujets-distincts` (a folded or truncated name
   gets a 16-hex SHA-256 suffix of the exact subject; the old name is still read and
-  rewritten when it exists, no account lost), by `rosetta-revue-securite-callback-sujet`
+  rewritten when it exists and its `sub` is the same subject (NFC), no account lost), by `rosetta-revue-securite-callback-sujet`
   (a `Remote-User` that differs from the `state` subject is refused with 403 and writes
   nothing; no header, or the same one, passes as before) and by
   `rosetta-revue-securite-enroll-origine` (a POST whose `Origin`, else `Referer`, is not
@@ -578,7 +578,7 @@ owner is an error, never a guess.
 wherever it runs best). (1) The suite is declared in `.sdlc.yaml` (`tests:` — `commande`
 `scripts/suite-attestee.sh`, `rapport` `resultats.xml`, `format` `junit`, `delai` `15m`; the
 pytest alone measured 70 s on a pod, the whole command 4 min 21 s with a cold virtualenv; `delai` covers the latter). Two optional fields
-complete it: `local` (the local level, equal to `commande`: 949 tests, the slowest 3.5 s, no
+complete it: `local` (the local level, equal to `commande`: 1008 tests, the slowest 3.5 s, no
 slow class to exclude) and `rejouer` (`scripts/rejouer.sh {tests}`, which replays only the
 named tests, same JUnit report, no lint or coverage, error on an unknown name). The script is what
 `docker-publish.yml` ran before and nothing else: build a virtualenv, `pip install -e .[dev]`,
