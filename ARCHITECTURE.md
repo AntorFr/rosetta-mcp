@@ -73,6 +73,54 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   answer (I-1).
 - **Network**: no TLS here, the ingress terminates it; the container listens on 8200.
 
+#### Identity gate
+
+- Reviewed: the JWT middleware (`auth.py`): accepted algorithms, issuers, audiences, and the
+  keys fetch from the IdP's JWKS.
+- Threat: a token carrying the trusted issuer and an unknown `kid` makes the key client
+  fetch the JWKS again on every unauthenticated request, which amplifies traffic towards
+  the IdP without any identity.
+- Verdict: fixed by `rosetta-revue-securite-jwks-cache` (an unknown `kid` triggers at most
+  one refresh per issuer and per 60 s window, failures included; a known `kid` is served
+  from the cache). Algorithms, issuers and audiences are sound. The anonymous catalogue
+  window is accepted, see AD-doc-3.
+
+#### Outbound requests of addons
+
+- Reviewed: every address an addon builds or follows from caller input: the `verbatim` URL
+  and subtitle tracks, the `github` and `git` repository, path and ref.
+- Threat: server-side request forgery. An internal or metadata address requested by the
+  hub (`verbatim`), or a `?`, `#` or `..` in a repository, path or ref reaching another
+  API route with the App token (`github`, `git`).
+- Verdict: fixed by `rosetta-revue-securite-verbatim-ssrf` (only http/https, host not
+  resolving to a private, loopback, link-local or reserved address, checked on the input
+  URL and on every track and redirect the hub follows; an error no longer quotes an
+  internal response body) and by `rosetta-revue-securite-github-chemins` (owner/name
+  validated, path and ref encoded or refused). Limit of the `verbatim` fix: the check
+  resolves the host, then yt-dlp resolves it again by itself; a DNS rebind between the two
+  is not covered.
+
+#### Secrets and logs
+
+- Reviewed: what leaves the hub without identity (`/health`, `/`) and the files that hold
+  user credentials and the signing key of the OAuth `state`.
+- Threat: an addon exception message (a path, an internal address, a piece of
+  configuration) served to anyone through `/health`; credential files readable by other
+  users of the container between creation and `chmod`.
+- Verdict: fixed by `rosetta-revue-securite-health-detail` (only the exception class is
+  served, the full message stays in the log; "missing env" keeps listing variable names
+  only) and by `rosetta-revue-securite-secrets-0600` (credential files are created mode 600
+  at `os.open`, not narrowed afterwards).
+
+#### Enrolment pages
+
+- Reviewed: the enrolment pages of `google`, `github`, `withings` and `quotas`
+  (`enrol_page`).
+- Threat: stored or reflected HTML. The user name, the provider's error detail and the
+  quota probe error were inserted unescaped and ran in the page.
+- Verdict: fixed by `rosetta-revue-securite-pages-echappees` (these values are escaped at
+  insertion; the markup supplied by the addon, `extra`, stays as is).
+
 ### Deployment
 
 - Multi-stage `Dockerfile`: a `python:3.12-slim` build stage installs the package into a
