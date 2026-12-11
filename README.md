@@ -42,7 +42,7 @@ The MCP endpoint is `/<name>/` (with the trailing slash; `/<name>` answers 307).
 | `error` | import/startup failed - addon skipped, **hub and other addons stay up** |
 | `disabled` | excluded by `ROSETTA_ADDONS` |
 
-The hub refuses with 413 any addon request body over 4 MiB (the Tessera gateway's own ceiling), before the token check; `/git/` keeps its own bounds.
+The hub refuses with 413 any addon request body over 4 MiB (the ceiling of Tessera, the gateway the hub sits behind, so nothing it lets through is refused), before the token check; `/git/` keeps its own bounds.
 Per-addon state is reported on `GET /health`. Modules starting with `_` are shared
 helpers, never mounted. Most addons also run standalone over stdio for local debugging
 (`python -m rosetta.addons.maps`); `courrier`, `git`, `github`, `postier`, `quotas` and `verbatim` do not (no `__main__` block).
@@ -190,7 +190,7 @@ missing; writes `resultats.xml` with those tests only). By hand, the equivalent:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e .[dev]
+.venv/bin/pip install -e '.[dev]'
 .venv/bin/ruff check .                                # lint
 .venv/bin/pytest --cov --cov-report=term-missing      # tests + coverage
 ROSETTA_AUTH=off .venv/bin/uvicorn rosetta.main:app --port 8200   # local start (not part of the suite)
@@ -205,14 +205,14 @@ Production dependencies (direct and transitive) are frozen in `requirements.lock
 all platforms; the image installs from it alone (`pip install --require-hashes -r requirements.lock`,
 then `--no-deps .`). `pyproject.toml` keeps floors. `yt-dlp` is frozen like the rest (R-3) and bumped on
 purpose when `verbatim` stops answering. To bump, with [uv](https://docs.astral.sh/uv/) installed
-outside the repository:
+outside the repository (`python3 -m venv /tmp/outils && /tmp/outils/bin/pip install uv`, then call `/tmp/outils/bin/uv`):
 
 ```bash
 uv pip compile pyproject.toml --universal --generate-hashes -o requirements.lock   # all; add -P yt-dlp to bump one
 ```
 
 Read the diff, raise the floors in `pyproject.toml` to the locked versions, run the suite, commit.
-The command rewrites the header: put back the line naming the uv version used.
+The command rewrites the header: put back the third line of the header, `# Generated with uv <version> (installed outside the repository: …)`, with the version you used.
 
 To run it as the container (auth off, no secrets, local only):
 

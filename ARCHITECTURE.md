@@ -653,7 +653,7 @@ fixed in the addon, without touching a tool's behaviour.
 ### AD-dependances-4 — Rosetta refuses an addon request over 4 MiB itself, before reading it
 The hub's own ASGI layer (in `auth.py` beside `BearerJWTMiddleware`, or a thin layer around it —
 the developer's call) refuses with `413` any request to an addon mount over 4 MiB
-(`4 * 1024 * 1024`, the Tessera gateway's own ceiling): by `Content-Length` when it is declared,
+(`4 * 1024 * 1024`, the ceiling of Tessera, the gateway in front of the hub): by `Content-Length` when it is declared,
 and by counting the bytes received when it is not (chunked), stopping at the limit without
 buffering the rest. It applies before the token check, so no request of that size is buffered
 for anyone, and to every path except `/git/` (its routes keep their own bounds: packs stream and
