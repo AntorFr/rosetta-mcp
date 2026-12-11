@@ -42,6 +42,9 @@ import re
 import socket
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import httpx
@@ -87,7 +90,8 @@ def _client() -> httpx.AsyncClient:
 
 
 # ── garde d'adresse : le hub ne requête pas son propre réseau ──────────────
-# Limite connue : yt-dlp résout lui-même l'hôte après ce contrôle (rebond DNS).
+# Limite connue : yt-dlp résout lui-même l'hôte après ce contrôle (rebond DNS),
+# et ne reçoit que l'adresse finale des redirections contrôlées par `_url_finale_sync`.
 
 REDIRECTIONS_MAX = 5
 _REFUS = "adresse refusée : seules les adresses http(s) publiques sont acceptées."
@@ -146,6 +150,35 @@ async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response | None:
     return None
 
 
+class _SansRedirection(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):  # noqa: ARG002
+        return None
+
+
+def _url_finale_sync(url: str) -> str | None:
+    """L'adresse où mène `url` une fois ses redirections suivies à la main, chaque
+    saut contrôlé : yt-dlp suit les siennes sans contrôle, on ne lui confie donc
+    que l'adresse finale. `None` : un saut interne (ou trop de sauts). Une page qui
+    ne répond pas est laissée à yt-dlp, qui échouera seule. Le corps n'est pas lu."""
+    ouvreur = urllib.request.build_opener(_SansRedirection)
+    for _ in range(REDIRECTIONS_MAX + 1):
+        if not _url_permise_sync(url):
+            return None
+        try:
+            ouvreur.open(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=10).close()
+            return url
+        except urllib.error.HTTPError as e:
+            lieu = e.headers.get("Location") if e.code in (301, 302, 303, 307, 308) else None
+            e.close()
+            if not lieu:
+                return url
+            url = urllib.parse.urljoin(url, lieu)
+        except Exception as exc:  # noqa: BLE001 — injoignable : yt-dlp le dira
+            logger.debug("verbatim: sondage de %s impossible: %s", url, exc)
+            return url
+    return None
+
+
 # ── la plateforme ──────────────────────────────────────────────────────────
 
 
@@ -155,6 +188,9 @@ def _yt_dlp_info(url: str) -> dict:
     qui refuse de démarrer prive aussi des questions qu'il pouvait traiter."""
     from yt_dlp import YoutubeDL  # noqa: PLC0415 — voir docstring
 
+    url = _url_finale_sync(url)
+    if url is None:
+        raise ValueError(_REFUS)
     with YoutubeDL({
         "quiet": True,
         "no_warnings": True,

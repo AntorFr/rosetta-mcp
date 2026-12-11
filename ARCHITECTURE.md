@@ -94,7 +94,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   API route with the App token (`github`, `git`).
 - Verdict: fixed by `rosetta-revue-securite-verbatim-ssrf` (only http/https, host not
   resolving to a private, loopback, link-local or reserved address, checked on the input
-  URL and on every track and redirect the hub follows; an error no longer quotes an
+  URL, on every track and redirect the hub follows, and on the redirects of the input URL
+  (resolved by the hub, yt-dlp only gets the final address); an error no longer quotes an
   internal response body) and by `rosetta-revue-securite-github-chemins` (owner/name
   validated, path and ref encoded or refused). Limit of the `verbatim` fix: the check
   resolves the host, then yt-dlp resolves it again by itself; a DNS rebind between the two
