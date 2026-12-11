@@ -243,16 +243,17 @@ def _sujet_du_fichier(path: str) -> str | None:
 def user_file(data_dir: str, sub: str) -> str:
     """Le fichier d'identifiants de `sub`. Un fichier déjà enrôlé sous l'ancien nom
     (et pas encore sous le nouveau) reste lu et réécrit là, mais seulement pour le
-    sujet qui l'a enrôlé : le `sub` qu'il porte, s'il en porte un (tous les
-    enrôlements l'écrivent), doit égaler `sub` (NFC). Sinon, le
-    nouveau nom : un homonyme replié (« Sàbastien » pour « Sébastien ») n'en hérite pas."""
+    sujet qui l'a enrôlé : le `sub` qu'il porte doit égaler `sub` (NFC). Sans preuve
+    (fichier illisible, sans `sub` ou `sub` non textuel), le nouveau nom : un homonyme
+    replié (« Sàbastien » pour « Sébastien ») n'en hérite ni ne l'écrase. Le sujet
+    d'origine d'un tel fichier se réenrôle sous le nouveau nom."""
     users = os.path.join(data_dir, "users")
     path = os.path.join(users, f"{safe(sub)}.json")
     ancien = os.path.join(users, f"{safe_legacy(sub)}.json")
     if ancien != path and not os.path.exists(path) and os.path.exists(ancien):
         propre = _sujet_du_fichier(ancien)
         nfc = unicodedata.normalize
-        if propre is None or nfc("NFC", propre) == nfc("NFC", sub):
+        if propre is not None and nfc("NFC", propre) == nfc("NFC", sub):
             return ancien
     return path
 
