@@ -25,7 +25,7 @@ def _hub(monkeypatch, auth="off"):
     return create_app(addons_package=fake_addons)
 
 
-def _asgi(app, path, total, *, declared, method="POST", headers=()):
+def _asgi(app, path, total, *, declared, method="POST", headers=(), lifespan=True):
     """Joue une requête ASGI brute ; rend (statut, chunks tirés par l'app, corps)."""
     hdrs = [(b"content-type", b"application/json"), (b"accept", b"application/json, text/event-stream"),
             (b"host", b"rosetta.test")] + list(headers)
@@ -53,8 +53,12 @@ def _asgi(app, path, total, *, declared, method="POST", headers=()):
         elif message["type"] == "http.response.body":
             out["body"] += message.get("body", b"")
 
-    asyncio.run(_avec_lifespan(app, scope, receive, send))
+    asyncio.run((_avec_lifespan if lifespan else _runner)(app, scope, receive, send))
     return out["status"], pulled, sent, out["body"]
+
+
+async def _runner(app, scope, receive, send):
+    await app(scope, receive, send)
 
 
 async def _avec_lifespan(app, scope, receive, send):
@@ -143,7 +147,8 @@ def test_git_nest_pas_refuse_par_la_couche(monkeypatch, declared):
     monkeypatch.setenv("ROSETTA_AUTH", "off")
     monkeypatch.setenv("ROSETTA_ADDONS", "git")
     app = create_app()
-    status, _, _, body = _asgi(app, "/git/AntorFr/x/git-upload-pack", LIMITE + 1, declared=declared)
+    status, _, _, body = _asgi(app, "/git/AntorFr/x/git-upload-pack", LIMITE + 1, declared=declared,
+                                 lifespan=False)
     # la requête atteint le traitement propre de la route (qui refuse, sans identité) : pas la couche
     assert status == 401 and b"git_refused" in body
 
@@ -151,7 +156,7 @@ def test_git_nest_pas_refuse_par_la_couche(monkeypatch, declared):
 def test_health_et_well_known_exemptes(monkeypatch):
     app = _hub(monkeypatch)
     for path in ("/health", "/.well-known/oauth-protected-resource"):
-        _, _, _, body = _asgi(app, path, LIMITE + 1, declared=True)
+        _, _, _, body = _asgi(app, path, LIMITE + 1, declared=True, lifespan=False)
         assert b"request body too large" not in body, path
 
 
