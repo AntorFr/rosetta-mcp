@@ -23,7 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from starlette.testclient import TestClient
 
 from rosetta import auth as auth_module
-from rosetta.addons import _common, git, github, verbatim
+from rosetta.addons import _common, github, verbatim
 from rosetta.auth import current_claims
 from rosetta.main import create_app
 
