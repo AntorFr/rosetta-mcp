@@ -587,3 +587,23 @@ reference). A test posts `4 MiB + 1` bytes, declared and chunked, and gets `413`
 body was not read to the end; it fails on `main` as it stands. A request at the limit still passes.
 Rejected: relying on `mcp` 2.x's default (a library default is not Rosetta's refusal, and moves
 with the library); a limit on `/git/` (changes the push of large packs).
+
+### AD-dependances-5 — The enrolment ticket carries any identifier exactly, and serves once
+`sign_state` / `verify_state` (`addons/_common.py`) are the one codec of google and withings
+(AD-nettoyage-2). Today the signed payload is `<expiry>.<sub>` split on dots, so a connection
+identifier holding a dot (`jean.dupont`) is cut wrong and the enrolment is refused. The ticket is
+re-encoded so that the identifier is delimited unambiguously (the identifier encoded, or a
+length-prefixed field — the developer's call) and `verify_state` returns exactly the identifier
+signed, whatever it holds; the signature still covers the whole payload with the same key. A ticket
+issued before the update may be refused (it lives ten minutes): no reading of the old format is
+kept. The ticket also gets a random nonce, signed with the rest, and the callback of google and
+withings **consumes** it: the nonce is recorded as used in the addon's data directory (file written
+atomically, entries dropped once past their expiry, so the record stays small and survives a
+restart within the ten minutes) and a second presentation before expiry is refused like an expired
+one (same page, same 400). `verify_state` alone stays pure; the consumption is a separate step the
+two callbacks call after a good check, so existing callers and tests of the codec are unaffected.
+A normal enrolment presents the ticket once and sees nothing. Rosetta runs one process, so a file
+guarded by a lock is enough: no shared store.
+Rejected: a shorter expiry (does not make the ticket single-use); an in-memory set (lost on
+restart, within the window); keeping the old format readable (would keep dotted identifiers
+broken for old tickets, for ten minutes, for nothing).
