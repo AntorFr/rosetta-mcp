@@ -27,7 +27,7 @@ An addon is a module in `src/rosetta/addons/` exposing:
 ```python
 from ._common import new_server
 
-mcp = new_server("name")          # FastMCP: stateless streamable HTTP at "/"
+mcp = new_server("name")          # an MCPServer (mcp 2.x); the hub serves it stateless, at "/"
 required_env = ["SOME_API_KEY"]   # optional
 identity = "user"                 # optional: refuse machine tokens (403)
 ```
@@ -42,6 +42,7 @@ The MCP endpoint is `/<name>/` (with the trailing slash; `/<name>` answers 307).
 | `error` | import/startup failed - addon skipped, **hub and other addons stay up** |
 | `disabled` | excluded by `ROSETTA_ADDONS` |
 
+The hub refuses with 413 any addon request body over 4 MiB (the Tessera gateway's own ceiling), before the token check; `/git/` keeps its own bounds.
 Per-addon state is reported on `GET /health`. Modules starting with `_` are shared
 helpers, never mounted. Most addons also run standalone over stdio for local debugging
 (`python -m rosetta.addons.maps`); `courrier`, `git`, `github`, `postier`, `quotas` and `verbatim` do not (no `__main__` block).
