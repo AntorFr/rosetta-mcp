@@ -50,7 +50,8 @@ def test_chaque_entree_a_les_cinq_parties_dans_l_ordre():
                                        "**Recommendation.**", "**Status.**")]
         assert all(p >= 0 for p in pos), rid
         assert pos == sorted(pos), rid
-        assert re.search(r"\*\*Status\.\*\* `open`", corps), rid
+        attendu = "accepted" if rid == "R-3" else "open"
+        assert re.search(rf"\*\*Status\.\*\* `{attendu}`", corps), rid
 
 
 def test_au_moins_deux_options_et_recommandation_parmi_elles():
@@ -74,7 +75,7 @@ def test_constats_vrais_dans_le_code():
     trace = (ROOT / "src/rosetta/addons/trace.py").read_text().splitlines()
     assert "OVERPASS_USER_AGENT" in trace[553]
     assert "claude-code/2.1.274" in (ROOT / "src/rosetta/addons/quotas.py").read_text().splitlines()[134]
-    assert "yt-dlp>=2025.1" in (ROOT / "pyproject.toml").read_text().splitlines()[29]
+    assert "    \"yt-dlp>=2026.12.6\"," in (ROOT / "pyproject.toml").read_text().splitlines()
     dock = (ROOT / "Dockerfile").read_text().splitlines()
     assert dock[5].startswith("FROM python:3.12-slim") and dock[14].startswith("FROM python:3.12-slim")
     wf = (ROOT / ".github/workflows/docker-publish.yml").read_text()

@@ -10,7 +10,7 @@ Cost classes (AD-recommandations-1): **S** a text, config or pin change, no code
 |---|---|---|---|
 | R-1 | Personal contacts in default User-Agents | S | B — neutral default, contact supplied by the operator |
 | R-2 | Undocumented Anthropic endpoint of `quotas` | S | A — keep, and state the risk in the README |
-| R-3 | `yt-dlp` not pinned | S | A — keep the floor, rebuild on a schedule |
+| R-3 | `yt-dlp` not pinned | S | B — freeze it in the lock file, bump it on purpose |
 | R-4 | Base image not pinned by digest | S | B — pin `python:3.12-slim` by digest, bump by hand |
 | R-5 | Actions pinned by tag | S | B — pin each Action to a commit SHA, keep the tag in a comment |
 | R-6 | mypy | M | B — add mypy in CI with a baseline of the current errors |
@@ -61,9 +61,9 @@ Cost classes (AD-recommandations-1): **S** a text, config or pin change, no code
 - B. Pin an exact version (`yt-dlp==2026.10.26`) and bump it on purpose. Cost: S (one line); effect: reproducible builds, but `verbatim` ages silently until someone bumps it, which is the failure the comment warns about.
 - C. Pin a compatible range (`>=2026.10,<2027`). Cost: S; effect: bounds a breaking major, but the project's versions are dates, so the ceiling means little.
 
-**Recommendation.** A: the maintenance the comment describes is "rebuild", and a scheduled rebuild is a workflow change (see R-5 for the pinning of what that workflow uses). Revisit if a rebuild ever breaks `verbatim`.
+**Recommendation.** B, decided by the operator on 2026-12-11: `yt-dlp` is frozen in `requirements.lock` with every other production dependency (`==` and hashes), and bumped on purpose when `verbatim` stops answering (regenerate the lock with `-P yt-dlp`). Builds of one commit are reproducible; the ageing is the operator's deliberate act, written in the README.
 
-**Status.** `open`
+**Status.** `accepted`
 
 ## R-4 — Base image not pinned by digest
 

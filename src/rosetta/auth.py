@@ -289,6 +289,10 @@ class BearerJWTMiddleware:
         )
 
     async def __call__(self, scope, receive, send):
+        # The body-size cap is the outermost step, ahead of any token check.
+        await RequestBodyLimitMiddleware(self._authenticate)(scope, receive, send)
+
+    async def _authenticate(self, scope, receive, send):
         if scope["type"] != "http" or not self.config.enabled:
             await self.app(scope, receive, send)
             return
@@ -400,6 +404,91 @@ class BearerJWTMiddleware:
 
         await self.app(scope, replay, send)
         return True
+
+
+# Largest request body the hub accepts on an addon mount: 4 MiB, the Tessera
+# gateway's own ceiling, so nothing the gateway lets through is refused here.
+# The hub refuses by itself (rather than relying on the `mcp` library's default,
+# which is not Rosetta's refusal and moves with the library), before the token
+# check, so no oversized body is buffered for anyone. Also handed to each addon's
+# MCP app as `max_request_body_size`, as a second line. No env variable: the
+# gateway is the reference.
+MAX_REQUEST_BODY = 4 * 1024 * 1024
+
+# Exempt from the cap: /git/ routes keep their own bounds (packs stream and are
+# bounded elsewhere); /health and /.well-known/ carry no body worth a limit.
+_BODY_LIMIT_EXEMPT = ("/git/", "/health", "/.well-known/")
+
+
+class RequestBodyLimitMiddleware:
+    """Pure ASGI layer: 413 on any HTTP request body over `limit` bytes.
+
+    By `Content-Length` when declared; otherwise by counting the bytes received,
+    aborting at the limit without reading the rest. Placed OUTSIDE the token check."""
+
+    def __init__(self, app, limit: int = MAX_REQUEST_BODY):
+        self.app = app
+        self.limit = limit
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or path.startswith(_BODY_LIMIT_EXEMPT) or path == "/health":
+            await self.app(scope, receive, send)
+            return
+
+        declared = None
+        for name, value in scope.get("headers", []):
+            if name == b"content-length":
+                try:
+                    declared = int(value)
+                except ValueError:
+                    declared = 0
+                if declared > self.limit:
+                    await self._refuse(send)
+                    return
+                break
+
+        if declared is not None:
+            # Length declared and within the limit: a body that then exceeds it
+            # is the client lying; the server layer enforces Content-Length.
+            await self.app(scope, receive, send)
+            return
+
+        # No Content-Length (chunked): count the bytes as they arrive, BEFORE the
+        # app (and its token check) runs, stopping at the first byte over the
+        # limit. What was read stays bounded by the limit and is replayed.
+        buffered, received = [], 0
+        while True:
+            message = await receive()
+            if message["type"] != "http.request":  # client already gone
+                await self.app(scope, self._replay([message], receive), send)
+                return
+            buffered.append(message)
+            received += len(message.get("body", b""))
+            if received > self.limit:
+                await self._refuse(send)
+                return
+            if not message.get("more_body"):
+                break
+        await self.app(scope, self._replay(buffered, receive), send)
+
+    @staticmethod
+    def _replay(buffered, receive):
+        async def replay():
+            if buffered:
+                return buffered.pop(0)
+            return await receive()
+        return replay
+
+    @staticmethod
+    async def _refuse(send):
+        body = b'{"error":"request body too large"}'
+        await send({"type": "http.response.start", "status": 413, "headers": [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+            (b"connection", b"close"),
+        ]})
+        await send({"type": "http.response.body", "body": body})
 
 
 def protected_resource_metadata(config: AuthConfig, addon: str | None = None) -> dict:

@@ -44,6 +44,12 @@ standard **without any functional change**. Product behaviour is described in
 - **B-9** — **Invariant**: no functional change. Existing tests pass with their assertions unchanged (tests
   may be *added*; none is weakened or deleted), tool names/schemas, HTTP routes, env
   variable names and defaults, and the image entrypoint are unchanged.
+  *Exception, `rosetta-dependances` (2026-12-11)*: the one assertion of `tests/test_recommandations.py`
+  that requires R-3 to be `open` is changed to admit `accepted` (the operator accepted option B). The
+  enrolment ticket of google and withings is re-encoded (criterion 7, an old ticket may be refused): the
+  assertions that pin the old ticket format — `tests/test_state_signe.py`, and in
+  `tests/test_nettoyage_ensemble.py` `test_state_google_withings_expiry_sub_sig_digest_complet` and
+  `test_state_ancien_format_litteral_accepte` — change to the new format; no other assertion changes.
 
 ## Journeys
 

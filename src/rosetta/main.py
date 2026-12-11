@@ -1,8 +1,10 @@
 """Rosetta hub: discovers addons, mounts each one under /<name>, serves /health.
 
 Addon contract (a module inside the addons package):
-  - module-level `mcp` = a FastMCP instance built with
-    `streamable_http_path="/"` and `stateless_http=True`;
+  - module-level `mcp` = an `MCPServer` (mcp.server.mcpserver), built by
+    `_common.new_server(name)`; the hub itself serves it with
+    `streamable_http_path="/"`, `stateless_http=True` and DNS-rebinding
+    protection off (the hub's JWT layer is the protection);
   - optional `required_env: list[str]` - keys whose absence degrades the addon
     (tools still answer, with their own explicit error messages) without ever
     blocking the hub;
@@ -29,6 +31,7 @@ import sys
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -36,7 +39,7 @@ from starlette.routing import Mount, Route
 
 from . import __version__
 from . import addons as default_addons_package
-from .auth import AuthConfig, BearerJWTMiddleware, protected_resource_metadata
+from .auth import MAX_REQUEST_BODY, AuthConfig, BearerJWTMiddleware, protected_resource_metadata
 
 logger = logging.getLogger("rosetta")
 
@@ -68,7 +71,7 @@ def discover_addons(package=None, enabled: set[str] | None = None) -> list[Addon
             found.append(Addon(name, "disabled", "not in ROSETTA_ADDONS"))
             continue
         try:
-            # Fresh execution on every discovery: a FastMCP session manager can
+            # Fresh execution on every discovery: an MCPServer session manager can
             # only be started once, so a second create_app() in the same
             # process (tests) must get new instances, not cached modules.
             full = f"{package.__name__}.{name}"
@@ -82,7 +85,7 @@ def discover_addons(package=None, enabled: set[str] | None = None) -> list[Addon
             continue
         server = getattr(module, "mcp", None)
         if server is None:
-            found.append(Addon(name, "error", "module exposes no `mcp` FastMCP instance"))
+            found.append(Addon(name, "error", "module exposes no `mcp` MCPServer instance"))
             continue
         missing = [k for k in getattr(module, "required_env", []) if not os.environ.get(k)]
         state, detail = ("degraded", f"missing env: {', '.join(missing)}") if missing else ("ok", None)
@@ -106,7 +109,14 @@ def _build_mounts(addons) -> tuple[list, list]:
             # /<name>/enroll wins over the MCP endpoint at /<name>/.
             for suffix, endpoint, methods in addon.extra_routes:
                 addon_routes.append(Route(f"/{addon.name}{suffix}", endpoint, methods=methods))
-            mounts.append(Mount(f"/{addon.name}", app=addon.mcp.streamable_http_app()))
+            mounts.append(Mount(f"/{addon.name}", app=addon.mcp.streamable_http_app(
+                streamable_http_path="/",
+                stateless_http=True,
+                max_request_body_size=MAX_REQUEST_BODY,
+                # The SDK's DNS-rebinding protection only fits localhost servers and
+                # would 421 any request carrying the public Host header.
+                transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+            )))
         except Exception as exc:
             logger.exception("addon %s failed to build its HTTP app", addon.name)
             addon.state, addon.detail = "error", f"app build failed: {type(exc).__name__}"
@@ -175,7 +185,7 @@ def create_app(addons_package=None) -> Starlette:
     ]
 
     app = Starlette(routes=routes, lifespan=lifespan)
-    return BearerJWTMiddleware(app, auth_config)
+    return BearerJWTMiddleware(app, auth_config)  # applies the body-size cap before the token check
 
 
 app = create_app()

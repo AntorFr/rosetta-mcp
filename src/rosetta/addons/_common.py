@@ -10,12 +10,12 @@ import logging
 import os
 import re
 import secrets
+import threading
 import time
 import unicodedata
 
 import httpx
-from mcp.server.fastmcp import FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
+from mcp.server.mcpserver import MCPServer
 from starlette.responses import HTMLResponse
 
 from ..auth import current_claims
@@ -147,17 +147,11 @@ def bridge_resolve(data_dir: str, sub: str) -> str | None:
     return _bridge_load(data_dir).get(sub)
 
 
-def new_server(name: str) -> FastMCP:
-    """A FastMCP configured for hub mounting: stateless streamable HTTP served
-    at the mount root. The SDK's DNS-rebinding protection is disabled: it only
-    fits localhost servers, and would 421 any request carrying the public Host
-    header - the hub's own JWT layer is the actual protection."""
-    return FastMCP(
-        name,
-        streamable_http_path="/",
-        stateless_http=True,
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-    )
+def new_server(name: str) -> MCPServer:
+    """An MCPServer for hub mounting. The transport options (stateless streamable
+    HTTP at the mount root, no DNS-rebinding protection) are given by the hub to
+    `streamable_http_app()` in `main._build_mounts`, since mcp 2.x takes them there."""
+    return MCPServer(name)
 
 
 def enrol_page(service: str, glyph: str, title: str, message: str,
@@ -287,12 +281,16 @@ def write_user(path: str, record: dict) -> None:
 
 
 # --- `state` OAuth signé (google, withings) -------------------------------
-# Format `expiry.sub.sig` en base64 url-safe, digest SHA-256 complet, validité 600 s,
-# clé `state.key` (0600) sous le répertoire de données. github garde son propre
-# `state` (format `sub|ts`, digest tronqué, clé distincte) : l'unifier invaliderait
-# les états en vol.
+# Format `expiry.nonce.sub.sig` : `nonce` hexadécimal aléatoire, `sub` encodé en base64
+# url-safe (donc sans point : un identifiant `jean.dupont` ressort à l'identique), le tout
+# en base64 url-safe ; la signature (HMAC SHA-256 complet) couvre `expiry.nonce.sub`.
+# Validité 600 s, clé `state.key` (0600) sous le répertoire de données. Le nonce se
+# consomme (`consume_state`) : un ticket ne sert qu'une fois. github garde son propre
+# `state` (format `sub|ts`, digest tronqué, clé distincte).
 
 STATE_TTL = 600
+NONCES_FILE = "state_nonces.json"
+_nonces_lock = threading.Lock()
 
 
 def state_key(data_dir: str) -> bytes:
@@ -308,29 +306,63 @@ def state_key(data_dir: str) -> bytes:
         return key
 
 
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode()
+
+
 def sign_state(sub: str, key: bytes) -> str:
-    payload = f"{int(time.time()) + STATE_TTL}.{sub}"
+    payload = f"{int(time.time()) + STATE_TTL}.{secrets.token_hex(16)}.{_b64(sub.encode())}"
     sig = hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
-    return base64.urlsafe_b64encode(f"{payload}.{sig}".encode()).decode()
+    return _b64(f"{payload}.{sig}".encode())
 
 
-def verify_state(state: str, key: bytes) -> str | None:
+def _read_state(state: str, key: bytes) -> tuple[str, str, int] | None:
+    """`(sub, nonce, expiry)` d'un ticket bien signé et non expiré, sinon None."""
     try:
-        expiry, sub, sig = base64.urlsafe_b64decode(state.encode()).decode().split(".", 2)
-        payload = f"{expiry}.{sub}"
+        expiry, nonce, sub64, sig = base64.urlsafe_b64decode(state.encode()).decode().split(".")
+        payload = f"{expiry}.{nonce}.{sub64}"
         if not hmac.compare_digest(sig, hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()):
             return None
         if time.time() > int(expiry):
             return None
-        return sub
+        return base64.urlsafe_b64decode(sub64.encode()).decode(), nonce, int(expiry)
     except Exception:
         return None
 
 
+def verify_state(state: str, key: bytes) -> str | None:
+    """Pure : ne consomme rien (voir `consume_state`)."""
+    read = _read_state(state, key)
+    return read[0] if read else None
+
+
+def consume_state(state: str, key: bytes, data_dir: str) -> bool:
+    """Marque le nonce du ticket comme utilisé ; False s'il l'était déjà (ou si le ticket
+    ne vaut rien). Registre `state_nonces.json` (`{nonce: expiry}`) sous `data_dir`,
+    écrit atomiquement (0600), entrées échues purgées à chaque appel."""
+    read = _read_state(state, key)
+    if not read:
+        return False
+    _, nonce, expiry = read
+    path = os.path.join(data_dir, NONCES_FILE)
+    with _nonces_lock:
+        used = read_user(path, {})
+        if not isinstance(used, dict):
+            used = {}
+        now = time.time()
+        used = {n: e for n, e in used.items() if isinstance(e, int) and e >= now}
+        if nonce in used:
+            return False
+        used[nonce] = expiry
+        write_user(path, used)
+        return True
+
+
 def state_codec(data_dir):
-    """`(sign, verify)` d'un addon ; `data_dir` est appelé à chaque usage (l'addon
+    """`(sign, verify, consume)` d'un addon ; `data_dir` est appelé à chaque usage (l'addon
     garde son propre `_data_dir`, que les tests redirigent)."""
     return (
         lambda sub: sign_state(sub, state_key(data_dir())),
         lambda state: verify_state(state, state_key(data_dir())),
+        lambda state: consume_state(state, state_key(data_dir()), data_dir()),
     )
