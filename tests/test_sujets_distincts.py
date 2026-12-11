@@ -62,7 +62,7 @@ def test_ancien_fichier_tronque_encore_lu(addon):
     (d / "users").mkdir()
     nom = "x" * 80
     ancien = d / "users" / ("x" * 64 + ".json")
-    ancien.write_text("{}")
+    ancien.write_text(json.dumps({"sub": nom}))
     assert mod._user_file(nom) == str(ancien)
 
 
@@ -119,12 +119,34 @@ def test_ancien_fichier_sub_en_nfd_reste_lu_pour_son_sujet_nfc(addon):
     assert mod._user_file("Sébastien") == str(ancien)
 
 
-@pytest.mark.parametrize("contenu", ["pas du json", "[]", '{"sub": 3}'])
-def test_ancien_fichier_illisible_ne_plante_pas(addon, contenu):
+SANS_PREUVE = ["pas du json", "[]", "{}", '{"sub": 3}', '{"sub": null}', '{"sub": ["Sébastien"]}', ""]
+
+
+@pytest.mark.parametrize("contenu", SANS_PREUVE)
+def test_ancien_fichier_sans_sub_exploitable_n_est_pas_rendu_a_un_homonyme(addon, contenu):
     mod, d = addon
     (d / "users").mkdir()
-    (d / "users" / "S_bastien.json").write_text(contenu)
-    assert mod._user_file("Sàbastien").endswith(".json")
+    ancien = d / "users" / "S_bastien.json"
+    ancien.write_text(contenu)
+    attendu = os.path.join(str(d), "users", _common.safe("Sàbastien") + ".json")
+    assert mod._user_file("Sàbastien") == attendu
+    assert mod._user_file("Sébastien") == os.path.join(str(d), "users", _common.safe("Sébastien") + ".json")
+    assert ancien.read_text() == contenu  # rien n'est lu ni écrasé
+
+
+def test_ancien_fichier_sans_sub_d_un_nom_sur_garde_son_chemin(addon):
+    mod, d = addon
+    (d / "users").mkdir()
+    (d / "users" / "sebastien.json").write_text("{}")
+    assert mod._user_file("sebastien") == str(d / "users" / "sebastien.json")
+
+
+@pytest.mark.parametrize("contenu", SANS_PREUVE)
+def test_quotas_cle_sans_sub_distincte(tmp_path, monkeypatch, contenu):
+    monkeypatch.setenv("ROSETTA_QUOTAS_DATA", str(tmp_path))
+    (tmp_path / "users").mkdir()
+    (tmp_path / "users" / "S_bastien.json").write_text(contenu)
+    assert quotas._key("Sébastien", "claude") != quotas._key("Sàbastien", "claude")
 
 
 def test_quotas_cle_d_un_autre_sujet_distincte_avec_ancien_fichier(tmp_path, monkeypatch):
