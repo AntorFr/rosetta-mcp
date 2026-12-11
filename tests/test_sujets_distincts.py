@@ -79,8 +79,7 @@ def test_un_sujet_neuf_ecrit_sous_le_nouveau_nom_sans_toucher_l_ancien(addon):
     mod, d = addon
     (d / "users").mkdir()
     (d / "users" / "S_bastien.json").write_text("{}")
-    # Sàbastien n'a pas de fichier propre : le repli le lit (limite documentée) ;
-    # mais un sujet sûr n'est jamais redirigé.
+    # un sujet sûr n'est jamais redirigé.
     assert mod._user_file("S_bastien").endswith("/S_bastien.json")
 
 
@@ -98,3 +97,38 @@ def test_quotas_cle_de_cache_distincte_et_stable():
     assert quotas._key("Sébastien", "claude") != quotas._key("Sàbastien", "claude")
     k = quotas._key("Sébastien", "claude")
     assert quotas._key(k[0], "claude") == k  # humain et machine : une seule clé
+
+
+def test_ancien_fichier_d_un_autre_sujet_n_est_pas_lu(addon):
+    mod, d = addon
+    (d / "users").mkdir()
+    ancien = d / "users" / "S_bastien.json"
+    ancien.write_text(json.dumps({"sub": "Sébastien", "refresh_token": "secret"}))
+    autre = mod._user_file("Sàbastien")
+    assert autre != str(ancien)
+    assert autre == os.path.join(str(d), "users", _common.safe("Sàbastien") + ".json")
+    assert mod._user_file("Sébastien") == str(ancien)
+
+
+def test_ancien_fichier_sub_en_nfd_reste_lu_pour_son_sujet_nfc(addon):
+    import unicodedata
+    mod, d = addon
+    (d / "users").mkdir()
+    ancien = d / "users" / "S_bastien.json"
+    ancien.write_text(json.dumps({"sub": unicodedata.normalize("NFD", "Sébastien")}))
+    assert mod._user_file("Sébastien") == str(ancien)
+
+
+@pytest.mark.parametrize("contenu", ["pas du json", "[]", '{"sub": 3}'])
+def test_ancien_fichier_illisible_ne_plante_pas(addon, contenu):
+    mod, d = addon
+    (d / "users").mkdir()
+    (d / "users" / "S_bastien.json").write_text(contenu)
+    assert mod._user_file("Sàbastien").endswith(".json")
+
+
+def test_quotas_cle_d_un_autre_sujet_distincte_avec_ancien_fichier(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROSETTA_QUOTAS_DATA", str(tmp_path))
+    (tmp_path / "users").mkdir()
+    (tmp_path / "users" / "S_bastien.json").write_text(json.dumps({"sub": "Sébastien"}))
+    assert quotas._key("Sébastien", "claude") != quotas._key("Sàbastien", "claude")
