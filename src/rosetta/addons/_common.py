@@ -8,6 +8,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 import unicodedata
@@ -206,6 +207,38 @@ def dig(d, *path, default=None):
         if cur is None:
             return default
     return cur
+
+
+def safe(sub: str) -> str:
+    """Nom de fichier d'un sujet. Un nom déjà sûr (`[A-Za-z0-9_.-]`, 64 au plus) reste tel quel.
+
+    Quand un caractère doit être replié (ou le nom tronqué), un suffixe d'empreinte
+    SHA-256 du nom exact est ajouté : « Sébastien » et « Sàbastien » ne partagent plus
+    un fichier. Le résultat tient en 64 caractères et se compose de caractères sûrs, donc
+    `safe(safe(x)) == safe(x)` : un appelant machine qui porte le nom de FICHIER retombe
+    sur le même fichier et la même clé de cache (cf. quotas._key).
+    """
+    plie = re.sub(r"[^A-Za-z0-9_.-]", "_", sub)
+    if plie == sub and len(sub) <= 64:
+        return sub
+    empreinte = hashlib.sha256(sub.encode("utf-8")).hexdigest()[:16]
+    return f"{plie[:47]}-{empreinte}"
+
+
+def safe_legacy(sub: str) -> str:
+    """L'ancien nom de fichier (repli sans empreinte, tronqué à 64) : lecture seule."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
+
+
+def user_file(data_dir: str, sub: str) -> str:
+    """Le fichier d'identifiants de `sub`. Un fichier déjà enrôlé sous l'ancien nom
+    (et pas encore sous le nouveau) reste lu et réécrit là : aucun compte perdu."""
+    users = os.path.join(data_dir, "users")
+    path = os.path.join(users, f"{safe(sub)}.json")
+    ancien = os.path.join(users, f"{safe_legacy(sub)}.json")
+    if ancien != path and not os.path.exists(path) and os.path.exists(ancien):
+        return ancien
+    return path
 
 
 def read_user(path: str, default=None):

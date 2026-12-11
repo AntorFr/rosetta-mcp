@@ -68,6 +68,7 @@ from ._common import (
     remote_user,
     retour_d_un_autre,
     state_codec,
+    user_file,
 )
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -117,12 +118,8 @@ def _data_dir() -> str:
     return os.environ.get("ROSETTA_GOOGLE_DATA", "/data/google")
 
 
-def _safe(sub: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
-
-
 def _user_file(sub: str) -> str:
-    return os.path.join(_data_dir(), "users", f"{_safe(sub)}.json")
+    return user_file(_data_dir(), sub)
 
 
 def _oauth_client() -> dict | str:

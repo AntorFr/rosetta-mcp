@@ -91,7 +91,6 @@ import asyncio
 import html
 import logging
 import os
-import re
 import time
 import unicodedata
 from datetime import datetime, timezone
@@ -107,6 +106,7 @@ from ._common import (
     new_server,
     read_user,
     remote_user,
+    user_file,
     write_user,
 )
 
@@ -177,12 +177,8 @@ def _data_dir() -> str:
     return os.environ.get("ROSETTA_QUOTAS_DATA", "/data/quotas")
 
 
-def _safe(sub: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
-
-
 def _user_file(sub: str) -> str:
-    return os.path.join(_data_dir(), "users", f"{_safe(sub)}.json")
+    return user_file(_data_dir(), sub)
 
 
 _current_sub = current_subject  # cf. _common
@@ -261,8 +257,7 @@ def _enrol_hint(sub: str, provider: str) -> str:
 
 
 def _key(sub: str, provider: str) -> tuple[str, str]:
-    """The cache and lock key for a subject, derived through `_safe()` - the very
-    function that derives the FILE.
+    """The cache and lock key for a subject, derived from the FILE name (`_user_file()`).
 
     ⚠️ Not a detail, and not cosmetic. One subject reaches this module under two
     spellings: a human call carries the Authelia username (`Sébastien`), a
@@ -274,7 +269,7 @@ def _key(sub: str, provider: str) -> tuple[str, str]:
     where the two kinds of caller meet. Everything that keys on a subject goes
     through here.
     """
-    return (_safe(sub), provider)
+    return (os.path.basename(_user_file(sub))[:-5], provider)
 
 
 # Access-token cache: (safe sub, provider) -> (token, epoch expiry). Not a mere
