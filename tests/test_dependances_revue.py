@@ -44,7 +44,7 @@ def test_le_dockerfile_installe_le_lock_avant_le_projet_et_le_copie_avant():
 
 def test_r3_option_b_accepted_tableau_et_recommandation_alignes():
     doc = (ROOT / "docs" / "recommandations.md").read_text()
-    ligne = next(l for l in doc.splitlines() if l.startswith("| R-3 "))
+    ligne = next(x for x in doc.splitlines() if x.startswith("| R-3 "))
     assert "| B " in ligne
     corps = doc[doc.index("## R-3"):doc.index("## R-4")]
     assert re.search(r"\*\*Recommendation\.\*\* B\b", corps)
