@@ -14,8 +14,7 @@ import time
 import unicodedata
 
 import httpx
-from mcp.server.fastmcp import FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
+from mcp.server.mcpserver import MCPServer
 from starlette.responses import HTMLResponse
 
 from ..auth import current_claims
@@ -147,17 +146,11 @@ def bridge_resolve(data_dir: str, sub: str) -> str | None:
     return _bridge_load(data_dir).get(sub)
 
 
-def new_server(name: str) -> FastMCP:
-    """A FastMCP configured for hub mounting: stateless streamable HTTP served
-    at the mount root. The SDK's DNS-rebinding protection is disabled: it only
-    fits localhost servers, and would 421 any request carrying the public Host
-    header - the hub's own JWT layer is the actual protection."""
-    return FastMCP(
-        name,
-        streamable_http_path="/",
-        stateless_http=True,
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-    )
+def new_server(name: str) -> MCPServer:
+    """An MCPServer for hub mounting. The transport options (stateless streamable
+    HTTP at the mount root, no DNS-rebinding protection) are given by the hub to
+    `streamable_http_app()` in `main._build_mounts`, since mcp 2.x takes them there."""
+    return MCPServer(name)
 
 
 def enrol_page(service: str, glyph: str, title: str, message: str,
