@@ -190,7 +190,7 @@ missing; writes `resultats.xml` with those tests only). By hand, the equivalent:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
+.venv/bin/pip install -e .[dev]
 .venv/bin/ruff check .                                # lint
 .venv/bin/pytest --cov --cov-report=term-missing      # tests + coverage
 ROSETTA_AUTH=off .venv/bin/uvicorn rosetta.main:app --port 8200   # local start (not part of the suite)
