@@ -188,3 +188,82 @@ def test_un_segment_de_playlist_interne_nest_pas_suivi():
     out = run(verbatim.verbatim(PUBLIC, langues="fr"))
     assert vus == ["http://public.test/p.json3"]
     assert "secret" not in str(out)
+
+
+# ── redirection de l'URL d'entrée : yt-dlp ne reçoit que l'adresse finale contrôlée ──
+
+
+def _faux_yt_dlp(monkeypatch, sauts):
+    """`sauts` : url -> (code, Location) ; une URL absente répond 200. Retourne les
+    appels (sondes urllib, extract_info de yt-dlp)."""
+    import sys
+    import types
+    import urllib.error
+    from email.message import Message
+
+    appels = {"sondes": [], "yt_dlp": []}
+
+    class Ouvreur:
+        def open(self, req, timeout=None):
+            appels["sondes"].append(req.full_url)
+            if req.full_url in sauts:
+                code, lieu = sauts[req.full_url]
+                h = Message()
+                h["Location"] = lieu
+                raise urllib.error.HTTPError(req.full_url, code, "redir", h, None)
+            return types.SimpleNamespace(close=lambda: None)
+
+    class YoutubeDL:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def extract_info(self, url, download=False):
+            appels["yt_dlp"].append(url)
+            return {"title": "t", "subtitles": {}, "automatic_captions": {}}
+
+    monkeypatch.setitem(sys.modules, "yt_dlp", types.SimpleNamespace(YoutubeDL=YoutubeDL))
+    monkeypatch.setattr(verbatim.urllib.request, "build_opener", lambda *a, **k: Ouvreur())
+    return appels
+
+
+@pytest.mark.parametrize("cible", [
+    "http://169.254.169.254/latest/meta-data",
+    "http://127.0.0.1:8080/x",
+    "http://interne.test/x",
+    "file:///etc/passwd",
+])
+def test_une_redirection_de_lurl_dentree_vers_linterne_nappelle_pas_yt_dlp(monkeypatch, cible):
+    appels = _faux_yt_dlp(monkeypatch, {"http://public.test/v": (302, cible)})
+    r = run(verbatim.verbatim_fiche("http://public.test/v"))
+    assert appels["yt_dlp"] == []
+    assert cible not in appels["sondes"]
+    assert "refus" in str(r).lower()
+
+
+def test_une_redirection_en_chaine_vers_linterne_est_refusee(monkeypatch):
+    appels = _faux_yt_dlp(monkeypatch, {
+        "http://public.test/a": (301, "/b"),
+        "http://public.test/b": (307, "http://10.0.0.1/c"),
+    })
+    run(verbatim.verbatim_fiche("http://public.test/a"))
+    assert appels["yt_dlp"] == []
+    assert "http://10.0.0.1/c" not in appels["sondes"]
+
+
+def test_une_redirection_publique_donne_ladresse_finale_a_yt_dlp(monkeypatch):
+    appels = _faux_yt_dlp(monkeypatch, {"http://public.test/a": (302, "/b")})
+    run(verbatim.verbatim_fiche("http://public.test/a"))
+    assert appels["yt_dlp"] == ["http://public.test/b"]
+
+
+def test_une_boucle_de_redirections_de_lurl_dentree_est_refusee(monkeypatch):
+    appels = _faux_yt_dlp(monkeypatch, {"http://public.test/a": (302, "/a")})
+    run(verbatim.verbatim_fiche("http://public.test/a"))
+    assert appels["yt_dlp"] == []
+    assert len(appels["sondes"]) <= verbatim.REDIRECTIONS_MAX + 1
