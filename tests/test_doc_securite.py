@@ -52,7 +52,7 @@ def test_chaque_correctif_est_nomme_au_verdict_de_sa_surface():
 
 
 def test_un_correctif_n_est_pas_nomme_sous_une_autre_surface():
-    for titre, taches in SURFACES.items():
+    for titre in SURFACES:
         for autre, ts in SURFACES.items():
             if autre == titre:
                 continue
