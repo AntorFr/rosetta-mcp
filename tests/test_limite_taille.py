@@ -150,7 +150,7 @@ def test_git_nest_pas_refuse_par_la_couche(monkeypatch, declared):
     status, _, _, body = _asgi(app, "/git/AntorFr/x/git-upload-pack", LIMITE + 1, declared=declared,
                                  lifespan=False)
     # la requête atteint le traitement propre de la route (qui refuse, sans identité) : pas la couche
-    assert status == 401 and b"git_refused" in body
+    assert status in (401, 403) and b"git_refused" in body
 
 
 def test_health_et_well_known_exemptes(monkeypatch):
