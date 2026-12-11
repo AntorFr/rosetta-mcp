@@ -1,7 +1,7 @@
 # Rosetta — architecture
 
 Status of this file: the *Organs*, *Security* and *Deployment* sections describe the code
-as it is after the `rosetta-qualite` cleanup (v0.30.0); `AD-n` entries are decisions, the
+as it is after the `rosetta-qualite` cleanup (v0.30.0) and the `rosetta-revue-securite` review (v0.33.0); `AD-n` entries are decisions, the
 first ones taken by the quality epic; the `AD-doc-n` of *Durable decisions from the
 logbook* are the choices that the retired `.agent/status.md` taught and the code still
 shows.
@@ -556,8 +556,9 @@ These addons file a credential that rotates at each refresh: `github` stores the
 token it receives, `withings` and `quotas` also write it atomically before use and refresh
 under a per-subject lock; two replicas would burn each other's token.
 The lock key is derived the same way as the file name (`_key()` in `quotas`), because one
-subject has two spellings (`Sébastien` from a user call, `S_bastien` read back from the file
-name) and two locks would stop serialising where both kinds of caller meet. `withings` reads
+subject has two spellings (`Sébastien` from a user call, the folded form read back from a
+file enrolled under the old name) and two locks would stop serialising where both kinds of
+caller meet. `withings` reads
 the real status in the body (every answer is HTTP 200) and keeps measures in `Decimal`
 (`value × 10^unit`). The deployment stays at one replica.
 
