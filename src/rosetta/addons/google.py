@@ -43,6 +43,7 @@ Tool descriptions are in French - runtime UX for the household agents.
 
 import asyncio
 import base64
+import html
 import json
 import logging
 import os
@@ -63,8 +64,11 @@ from ._common import (
     enrol_page,
     http_client,
     new_server,
+    open_private,
     remote_user,
+    retour_d_un_autre,
     state_codec,
+    user_file,
 )
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -114,12 +118,8 @@ def _data_dir() -> str:
     return os.environ.get("ROSETTA_GOOGLE_DATA", "/data/google")
 
 
-def _safe(sub: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
-
-
 def _user_file(sub: str) -> str:
-    return os.path.join(_data_dir(), "users", f"{_safe(sub)}.json")
+    return user_file(_data_dir(), sub)
 
 
 def _oauth_client() -> dict | str:
@@ -273,6 +273,11 @@ THREAD_TOTAL_BUDGET = 120000
 
 ATTACHMENT_TEXT_LIMIT = 20000
 ATTACHMENT_RAW_MAX = 10 * 1024 * 1024
+# A PDF is read page by page and abandoned once ATTACHMENT_TEXT_LIMIT is
+# reached, or after this many pages: a booby-trapped PDF must not cost the hub
+# unbounded time and memory. (A decompression bomb inside one pypdf stream is
+# out of reach of this cap - see ARCHITECTURE.md.)
+PDF_PAGES_MAX = 200
 _TEXT_MIMES = {"application/json", "application/xml"}
 
 # Display cap when re-reading a draft. Generous: a draft is our own short prose,
@@ -349,14 +354,24 @@ def _draft_summary(draft: dict) -> dict:
 
 
 def _pdf_to_text(raw: bytes) -> str:
-    """Extract text from a PDF's bytes. Lazy import: pypdf is only pulled when a
-    PDF is actually opened, and it is trivial to stub in tests."""
+    """Extract text from a PDF's bytes, page by page. Stops as soon as more than
+    ATTACHMENT_TEXT_LIMIT characters are in hand (the caller truncates there
+    anyway) or after PDF_PAGES_MAX pages. Lazy import: pypdf is only pulled when
+    a PDF is actually opened, and it is trivial to stub in tests."""
     import io
 
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(raw))
-    return "\n".join((page.extract_text() or "") for page in reader.pages)
+    parts: list[str] = []
+    for n, page in enumerate(reader.pages):
+        if n >= PDF_PAGES_MAX:
+            break
+        text = page.extract_text() or ""
+        parts.append(text)
+        if len("\n".join(parts).strip()) > ATTACHMENT_TEXT_LIMIT:
+            break
+    return "\n".join(parts)
 
 
 # --------------------------------------------------------------------------
@@ -1335,6 +1350,9 @@ async def callback(request):
     sub = _verify_state(state)
     if not sub or not code:
         return _page("⏳", "Flux invalide ou expiré", "Reprendre depuis /google/enroll — le lien n'est valable que dix minutes.", 400)
+    if retour_d_un_autre(request, sub):
+        return _page("🚪", "Accès refusé",
+                     "Ce retour n'appartient pas à la personne connectée : reprendre depuis /google/enroll.", 403)
     client = _oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)
@@ -1350,20 +1368,19 @@ async def callback(request):
         data = r.json()
     if r.status_code != 200 or not data.get("refresh_token"):
         detail = data.get("error", f"HTTP {r.status_code}") if isinstance(data, dict) else r.status_code
-        return _page("🛑", "Échange refusé par Google", f"Détail : {detail}. Reprendre depuis /google/enroll.", 502)
+        return _page("🛑", "Échange refusé par Google", f"Détail : {html.escape(str(detail), quote=False)}. Reprendre depuis /google/enroll.", 502)
     os.makedirs(os.path.join(_data_dir(), "users"), exist_ok=True)
     path = _user_file(sub)
-    with open(path, "w") as f:
+    with open_private(path) as f:
         json.dump({
             "sub": sub,
             "refresh_token": data["refresh_token"],
             "scopes": data.get("scope", "").split(),
             "enrolled_at": int(time.time()),
         }, f)
-    os.chmod(path, 0o600)
     _token_cache.pop(sub, None)
     return _page("🔏", "Compte enrôlé",
-                 f"Le compte Google de <b>{sub}</b> est désormais au service de la maison. "
+                 f"Le compte Google de <b>{html.escape(sub, quote=False)}</b> est désormais au service de la maison. "
                  "Cette page peut être fermée.")
 
 

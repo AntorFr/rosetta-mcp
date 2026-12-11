@@ -35,11 +35,16 @@ Outils (descriptions en français — voir README) :
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import re
+import socket
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import httpx
@@ -80,7 +85,98 @@ _cache: dict[tuple, tuple[float, dict]] = {}
 
 
 def _client() -> httpx.AsyncClient:
-    return http_client(_transport, follow_redirects=True)
+    # Les redirections sont suivies à la main (`_get`) : chaque saut est contrôlé.
+    return http_client(_transport, follow_redirects=False)
+
+
+# ── garde d'adresse : le hub ne requête pas son propre réseau ──────────────
+# Limite connue : yt-dlp résout lui-même l'hôte après ce contrôle (rebond DNS),
+# et ne reçoit que l'adresse finale des redirections contrôlées par `_url_finale_sync`.
+
+REDIRECTIONS_MAX = 5
+_REFUS = "adresse refusée : seules les adresses http(s) publiques sont acceptées."
+
+
+def _resoudre(hote: str) -> list[str]:
+    """Les adresses d'un hôte. Couture de test. Un hôte qui ne résout pas
+    n'a aucune adresse à atteindre : il n'est pas refusé ici, la requête
+    échouera d'elle-même."""
+    try:
+        return [i[4][0] for i in socket.getaddrinfo(hote, None)]
+    except (socket.gaierror, UnicodeError, OSError):
+        return []
+
+
+def _publique(adresse: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(adresse.split("%")[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_global and not ip.is_multicast
+
+
+def _url_permise_sync(url: str) -> bool:
+    try:
+        p = urlparse(str(url).strip())
+        hote = p.hostname
+    except ValueError:
+        return False
+    if p.scheme.lower() not in ("http", "https") or not hote:
+        return False
+    try:
+        adresses = [str(ipaddress.ip_address(hote))]
+    except ValueError:
+        adresses = _resoudre(hote)
+    return all(_publique(a) for a in adresses)
+
+
+async def _url_permise(url: str) -> bool:
+    return await asyncio.to_thread(_url_permise_sync, url)
+
+
+async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response | None:
+    """GET qui contrôle l'adresse de départ et celle de chaque redirection.
+    `None` : adresse refusée ou trop de sauts (rien d'interne n'a été requêté)."""
+    for _ in range(REDIRECTIONS_MAX + 1):
+        if not await _url_permise(url):
+            return None
+        r = await client.get(url)
+        if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+            url = str(httpx.URL(url).join(r.headers["location"]))
+            continue
+        return r
+    return None
+
+
+class _SansRedirection(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):  # noqa: ARG002
+        return None
+
+
+def _url_finale_sync(url: str) -> str | None:
+    """L'adresse où mène `url` une fois ses redirections suivies à la main, chaque
+    saut contrôlé : yt-dlp suit les siennes sans contrôle, on ne lui confie donc
+    que l'adresse finale. `None` : un saut interne (ou trop de sauts). Une page qui
+    ne répond pas est laissée à yt-dlp, qui échouera seule. Le corps n'est pas lu."""
+    ouvreur = urllib.request.build_opener(_SansRedirection)
+    for _ in range(REDIRECTIONS_MAX + 1):
+        if not _url_permise_sync(url):
+            return None
+        try:
+            ouvreur.open(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=10).close()
+            return url
+        except urllib.error.HTTPError as e:
+            lieu = e.headers.get("Location") if e.code in (301, 302, 303, 307, 308) else None
+            e.close()
+            if not lieu:
+                return url
+            url = urllib.parse.urljoin(url, lieu)
+        except Exception as exc:  # noqa: BLE001 — injoignable : yt-dlp le dira
+            logger.debug("verbatim: sondage de %s impossible: %s", url, exc)
+            return url
+    return None
 
 
 # ── la plateforme ──────────────────────────────────────────────────────────
@@ -92,6 +188,9 @@ def _yt_dlp_info(url: str) -> dict:
     qui refuse de démarrer prive aussi des questions qu'il pouvait traiter."""
     from yt_dlp import YoutubeDL  # noqa: PLC0415 — voir docstring
 
+    url = _url_finale_sync(url)
+    if url is None:
+        raise ValueError(_REFUS)
     with YoutubeDL({
         "quiet": True,
         "no_warnings": True,
@@ -105,6 +204,8 @@ def _yt_dlp_info(url: str) -> dict:
 
 async def _info(url: str) -> dict | str:
     """La fiche brute, ou une phrase qui dit pourquoi non."""
+    if not await _url_permise(url):
+        return _REFUS
     extract = _extract or _yt_dlp_info
     try:
         # `extract_info` est bloquant (réseau + extracteurs) : dans un thread,
@@ -114,6 +215,10 @@ async def _info(url: str) -> dict | str:
         return ("yt-dlp n'est pas installé dans cette image : impossible de lire "
                 "les sous-titres publiés. Le reste du hub n'est pas concerné.")
     except Exception as e:  # noqa: BLE001 — yt-dlp lève sa propre famille d'erreurs
+        # Seule une adresse publique arrive ici (garde en tête de `_info`) : la
+        # fin du message ne peut plus citer une réponse interne. Le message
+        # complet va au journal, la réponse n'en garde que la dernière ligne.
+        logger.warning("verbatim: extraction échouée: %s", e)
         detail = str(e).strip().splitlines()[-1][:300] if str(e).strip() else type(e).__name__
         return f"cette URL n'a pas pu être lue : {detail}"
 
@@ -167,8 +272,8 @@ async def _texte(client: httpx.AsyncClient, url: str) -> str | None:
     arrive n'est pas du texte, c'est un sommaire d'URLs.
     """
     try:
-        r = await client.get(url)
-        if r.status_code != 200:
+        r = await _get(client, url)
+        if r is None or r.status_code != 200:
             return None
         body = r.text
     except httpx.HTTPError:
@@ -183,11 +288,11 @@ async def _texte(client: httpx.AsyncClient, url: str) -> str | None:
         if not ligne or ligne.startswith("#"):
             continue
         try:
-            seg = await client.get(ligne)
+            seg = await _get(client, ligne)
         except httpx.HTTPError as exc:
             logger.debug("verbatim: segment %s injoignable: %s", ligne, exc)
             continue
-        if seg.status_code == 200:
+        if seg is not None and seg.status_code == 200:
             morceaux.append(seg.text)
     return "\n".join(morceaux) if morceaux else None
 

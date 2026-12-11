@@ -78,7 +78,7 @@ def discover_addons(package=None, enabled: set[str] | None = None) -> list[Addon
                 module = importlib.import_module(full)
         except Exception as exc:
             logger.exception("addon %s failed to import", name)
-            found.append(Addon(name, "error", f"import failed: {type(exc).__name__}: {exc}"))
+            found.append(Addon(name, "error", f"import failed: {type(exc).__name__}"))
             continue
         server = getattr(module, "mcp", None)
         if server is None:
@@ -109,7 +109,7 @@ def _build_mounts(addons) -> tuple[list, list]:
             mounts.append(Mount(f"/{addon.name}", app=addon.mcp.streamable_http_app()))
         except Exception as exc:
             logger.exception("addon %s failed to build its HTTP app", addon.name)
-            addon.state, addon.detail = "error", f"app build failed: {type(exc).__name__}: {exc}"
+            addon.state, addon.detail = "error", f"app build failed: {type(exc).__name__}"
     return mounts, addon_routes
 
 
@@ -143,7 +143,7 @@ def create_app(addons_package=None) -> Starlette:
                     await stack.enter_async_context(addon.mcp.session_manager.run())
                 except Exception as exc:
                     logger.exception("addon %s failed to start", addon.name)
-                    addon.state, addon.detail = "error", f"start failed: {type(exc).__name__}: {exc}"
+                    addon.state, addon.detail = "error", f"start failed: {type(exc).__name__}"
             yield
 
     def addon_report() -> dict:

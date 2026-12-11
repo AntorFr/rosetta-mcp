@@ -32,6 +32,7 @@ Tool descriptions are in French - runtime UX for the household agents.
 """
 
 import asyncio
+import html
 import logging
 import os
 import re
@@ -52,7 +53,9 @@ from ._common import (
     new_server,
     read_user,
     remote_user,
+    retour_d_un_autre,
     state_codec,
+    user_file,
     write_user,
 )
 
@@ -217,12 +220,8 @@ def _data_dir() -> str:
     return os.environ.get("ROSETTA_WITHINGS_DATA", "/data/withings")
 
 
-def _safe(sub: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
-
-
 def _user_file(sub: str) -> str:
-    return os.path.join(_data_dir(), "users", f"{_safe(sub)}.json")
+    return user_file(_data_dir(), sub)
 
 
 def _oauth_client() -> dict | str:
@@ -762,6 +761,9 @@ async def callback(request):
         return _page("⏳", "Flux invalide ou expiré",
                      "Reprendre depuis /withings/enroll — le lien n'est valable que dix minutes.",
                      400)
+    if retour_d_un_autre(request, sub):
+        return _page("🚪", "Accès refusé",
+                     "Ce retour n'appartient pas à la personne connectée : reprendre depuis /withings/enroll.", 403)
     client = _oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)
@@ -783,7 +785,7 @@ async def callback(request):
     if data.get("status") != STATUS_OK or not body.get("refresh_token"):
         detail = data.get("error") or f"status {data.get('status', r.status_code)}"
         return _page("🛑", "Échange refusé par Withings",
-                     f"Détail : {detail}. Reprendre depuis /withings/enroll.", 502)
+                     f"Détail : {html.escape(str(detail), quote=False)}. Reprendre depuis /withings/enroll.", 502)
     _write_user(sub, {
         "sub": sub,
         "userid": body.get("userid"),
@@ -793,7 +795,7 @@ async def callback(request):
     })
     _token_cache.pop(sub, None)
     return _page("⚖️", "Compte enrôlé",
-                 f"Le compte Withings de <b>{sub}</b> est désormais au service de la maison. "
+                 f"Le compte Withings de <b>{html.escape(sub, quote=False)}</b> est désormais au service de la maison. "
                  "Cette page peut être fermée.")
 
 

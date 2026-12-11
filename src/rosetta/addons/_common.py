@@ -8,6 +8,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 import unicodedata
@@ -58,6 +59,17 @@ def remote_user(request) -> str | None:
         logger.debug("Remote-User n'est pas du latin-1 recodé, gardé tel quel")
     # NFC: the same name typed on two keyboards must yield the same key.
     return unicodedata.normalize("NFC", value)
+
+
+def retour_d_un_autre(request, sub: str) -> bool:
+    """True si un retour OAuth vient d'un autre navigateur que celui qui l'a commencé.
+
+    Le `state` signé lie le sujet, pas le navigateur qui revient : un `Remote-User`
+    présent et différent du sujet du `state` est refusé. Sans en-tête, ou identique,
+    le retour passe comme avant.
+    """
+    courant = remote_user(request)
+    return courant is not None and courant != sub
 
 
 def current_subject() -> str | None:
@@ -197,6 +209,55 @@ def dig(d, *path, default=None):
     return cur
 
 
+def safe(sub: str) -> str:
+    """Nom de fichier d'un sujet. Un nom déjà sûr (`[A-Za-z0-9_.-]`, 64 au plus) reste tel quel.
+
+    Quand un caractère doit être replié (ou le nom tronqué), un suffixe d'empreinte
+    SHA-256 du nom exact est ajouté : « Sébastien » et « Sàbastien » ne partagent plus
+    un fichier. Le résultat tient en 64 caractères et se compose de caractères sûrs, donc
+    `safe(safe(x)) == safe(x)` : un appelant machine qui porte le nom de FICHIER retombe
+    sur le même fichier et la même clé de cache (cf. quotas._key).
+    """
+    plie = re.sub(r"[^A-Za-z0-9_.-]", "_", sub)
+    if plie == sub and len(sub) <= 64:
+        return sub
+    empreinte = hashlib.sha256(sub.encode("utf-8")).hexdigest()[:16]
+    return f"{plie[:47]}-{empreinte}"
+
+
+def safe_legacy(sub: str) -> str:
+    """L'ancien nom de fichier (repli sans empreinte, tronqué à 64) : lecture seule."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
+
+
+def _sujet_du_fichier(path: str) -> str | None:
+    """Le sujet exact écrit dans un fichier d'identifiants (`sub`), ou None."""
+    try:
+        with open(path) as f:
+            sub = json.load(f).get("sub")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return sub if isinstance(sub, str) else None
+
+
+def user_file(data_dir: str, sub: str) -> str:
+    """Le fichier d'identifiants de `sub`. Un fichier déjà enrôlé sous l'ancien nom
+    (et pas encore sous le nouveau) reste lu et réécrit là, mais seulement pour le
+    sujet qui l'a enrôlé : le `sub` qu'il porte doit égaler `sub` (NFC). Sans preuve
+    (fichier illisible, sans `sub` ou `sub` non textuel), le nouveau nom : un homonyme
+    replié (« Sàbastien » pour « Sébastien ») n'en hérite ni ne l'écrase. Le sujet
+    d'origine d'un tel fichier se réenrôle sous le nouveau nom."""
+    users = os.path.join(data_dir, "users")
+    path = os.path.join(users, f"{safe(sub)}.json")
+    ancien = os.path.join(users, f"{safe_legacy(sub)}.json")
+    if ancien != path and not os.path.exists(path) and os.path.exists(ancien):
+        propre = _sujet_du_fichier(ancien)
+        nfc = unicodedata.normalize
+        if propre is not None and nfc("NFC", propre) == nfc("NFC", sub):
+            return ancien
+    return path
+
+
 def read_user(path: str, default=None):
     """A per-subject JSON record, or `default` if the file is absent or unreadable."""
     try:
@@ -206,15 +267,22 @@ def read_user(path: str, default=None):
         return default
 
 
+def open_private(path: str, mode: str = "w"):
+    """Open `path` for writing, born 0600 (`os.open`), never wider even for an instant.
+    A file that already exists keeps its mode on open, hence the `chmod`."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.chmod(path, 0o600)
+    return os.fdopen(fd, mode)
+
+
 def write_user(path: str, record: dict) -> None:
-    """Atomic (`.tmp` + chmod 600 + replace): the refresh token may rotate, and a
+    """Atomic (`.tmp` born 0600 + replace): the refresh token may rotate, and a
     half-written file is a lost credential - there is no way to re-derive it but
     another browser login."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f"{path}.tmp"
-    with open(tmp, "w") as f:
+    with open_private(tmp) as f:
         json.dump(record, f)
-    os.chmod(tmp, 0o600)
     os.replace(tmp, path)
 
 
@@ -235,9 +303,8 @@ def state_key(data_dir: str) -> bytes:
     except FileNotFoundError:
         key = secrets.token_bytes(32)
         os.makedirs(data_dir, exist_ok=True)
-        with open(path, "wb") as f:
+        with open_private(path, "wb") as f:
             f.write(key)
-        os.chmod(path, 0o600)
         return key
 
 

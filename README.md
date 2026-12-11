@@ -37,7 +37,7 @@ The MCP endpoint is `/<name>/` (with the trailing slash; `/<name>` answers 307).
 
 | Addon state | Meaning |
 |---|---|
-| `ok` | mounted, fully operational |
+| `ok` | mounted, every `required_env` set (an addon may still need a provisioned file, e.g. `google`'s `client_secret.json`: it then answers "not provisioned") |
 | `degraded` | mounted, but some `required_env` is missing - tools answer with an explicit error |
 | `error` | import/startup failed - addon skipped, **hub and other addons stay up** |
 | `disabled` | excluded by `ROSETTA_ADDONS` |
@@ -132,7 +132,7 @@ work without it. The hub does not refuse to start on a missing one; an addon's
 | `ROSETTA_EXTERNAL_URL` | hub, `git`, `github`, `google`, `quotas`, `trace`, `withings` | yes (unset, no default: metadata, callbacks and links are unusable without it) | none | public URL of the hub (RFC 9728 metadata, OAuth callbacks, enrolment links) |
 | `ROSETTA_AUDIENCE` | hub | no | `ROSETTA_EXTERNAL_URL` | accepted token `aud`; a token audienced to `<audience>/<addon>` is accepted only on that addon |
 | `ROSETTA_JWKS_URI` | hub | no | `<issuer>/jwks.json` | JWKS endpoint override |
-| `ROSETTA_TRUSTED_ISSUERS` | hub | no | empty | extra issuers accepted for validation only, comma-separated, each `<issuer>` or `<issuer>=<jwks_uri>` |
+| `ROSETTA_TRUSTED_ISSUERS` | hub | no | empty | extra issuers accepted for validation only, comma-separated, each `<issuer>` or `<issuer>=<jwks_uri>`; without a URI the JWKS is read at `<issuer>/.well-known/jwks.json` |
 | `ROSETTA_ADDONS` | hub | no | all discovered | comma-separated allowlist of addons to mount |
 | `TZ` | `google`, `marees`, `meteo`, `quotas`, `withings` | no | `Europe/Paris` | local zone for bare dates and "today" |
 | `GOOGLE_MAPS_API_KEY` | `maps` | yes | none | Google Maps Platform key |
