@@ -50,6 +50,7 @@ the same file; machine tokens are refused (403) on `identity = "user"` addons.
 | `client_secret.json` | provisioned by the operator, never written by Rosetta: Google's OAuth client file; the `web` or `installed` object (or the top level) must have `client_id` and `client_secret` |
 | `identity_bridge.json` | `{"<opaque sub>": "<username>", …}` — written with `indent=1`, atomic; last write wins; tolerant read (missing or mangled = empty bridge) |
 | `state.key` | 32 random bytes (binary), mode `0600`, created on first use: the HMAC key of the OAuth `state` |
+| `state_nonces.json` | `{"<nonce>": <expiry epoch int>, …}`: the nonces of the enrolment tickets already presented, written atomically (`.tmp` born `0600` + replace) under a lock, entries past their expiry dropped at each write (at most ten minutes of tickets stay); created at the first callback; mangled read = empty |
 
 ## Withings — `ROSETTA_WITHINGS_DATA` (`/data/withings`)
 
@@ -57,6 +58,7 @@ the same file; machine tokens are refused (403) on `identity = "user"` addons.
 |---|---|
 | `users/<safe>.json` | `{"sub": str, "userid": <Withings user id>, "refresh_token": str, "scopes": [str, …], "enrolled_at": int}`, plus `refreshed_at` after a rotation (`userid` may also be updated then) |
 | `state.key` | as for Google |
+| `state_nonces.json` | as for Google |
 
 The OAuth client (`WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`) is in the environment, not in a file.
 
@@ -82,6 +84,8 @@ No `state.key` file: the `state` of the GitHub OAuth flow is signed with a key d
 
 ## OAuth `state` (not stored)
 
-`google` and `withings`: `base64url(expiry.sub.sig)`, SHA-256 hexdigest, valid 600 s, key in `state.key`.
+`google` and `withings`: `base64url(expiry.nonce.base64url(sub).sig)`, SHA-256 hexdigest over `expiry.nonce.base64url(sub)`, valid 600 s, key in `state.key`; the identifier is encoded so any identifier (dots included) comes back unchanged. The ticket serves once: the callback records its `nonce` in `state_nonces.json` (above) after a good check, and a second presentation gets the same 400 page as an expired one. Tickets of the old format (`expiry.sub.sig`) are refused.
 `github`: `base64url(sub|timestamp|sig)`, digest truncated to 32 hex characters, valid 600 s.
-Neither is persisted; changing either format invalidates the states in flight.
+Neither ticket is persisted (only the used nonces of google and withings are); changing either format invalidates the states in flight.
+
+The four stores (google, withings, quotas, github) are read and written as before; `state_nonces.json` is the only new file, in google and withings.

@@ -1310,7 +1310,7 @@ async def calendar_delete(event_id: str, calendar_id: str = "primary",
 # Enrolment (browser flow, guarded by the ingress forwardAuth)
 # --------------------------------------------------------------------------
 
-_sign_state, _verify_state = state_codec(_data_dir)
+_sign_state, _verify_state, _consume_state = state_codec(_data_dir)
 
 
 def _page(glyph: str, title: str, message: str, status: int = 200) -> HTMLResponse:
@@ -1353,6 +1353,8 @@ async def callback(request):
     if retour_d_un_autre(request, sub):
         return _page("🚪", "Accès refusé",
                      "Ce retour n'appartient pas à la personne connectée : reprendre depuis /google/enroll.", 403)
+    if not _consume_state(state):
+        return _page("⏳", "Flux invalide ou expiré", "Reprendre depuis /google/enroll — le lien n'est valable que dix minutes.", 400)
     client = _oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)
