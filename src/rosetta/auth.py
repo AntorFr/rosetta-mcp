@@ -420,10 +420,6 @@ MAX_REQUEST_BODY = 4 * 1024 * 1024
 _BODY_LIMIT_EXEMPT = ("/git/", "/health", "/.well-known/")
 
 
-class _BodyTooLarge(Exception):
-    pass
-
-
 class RequestBodyLimitMiddleware:
     """Pure ASGI layer: 413 on any HTTP request body over `limit` bytes.
 
@@ -440,6 +436,7 @@ class RequestBodyLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
+        declared = None
         for name, value in scope.get("headers", []):
             if name == b"content-length":
                 try:
@@ -451,29 +448,37 @@ class RequestBodyLimitMiddleware:
                     return
                 break
 
-        received = 0
-        started = False
+        if declared is not None:
+            # Length declared and within the limit: a body that then exceeds it
+            # is the client lying; the server layer enforces Content-Length.
+            await self.app(scope, receive, send)
+            return
 
-        async def counting_receive():
-            nonlocal received
+        # No Content-Length (chunked): count the bytes as they arrive, BEFORE the
+        # app (and its token check) runs, stopping at the first byte over the
+        # limit. What was read stays bounded by the limit and is replayed.
+        buffered, received = [], 0
+        while True:
             message = await receive()
-            if message["type"] == "http.request":
-                received += len(message.get("body", b""))
-                if received > self.limit:
-                    raise _BodyTooLarge
-            return message
-
-        async def tracking_send(message):
-            nonlocal started
-            if message["type"] == "http.response.start":
-                started = True
-            await send(message)
-
-        try:
-            await self.app(scope, counting_receive, tracking_send)
-        except _BodyTooLarge:
-            if not started:
+            if message["type"] != "http.request":  # client already gone
+                await self.app(scope, self._replay([message], receive), send)
+                return
+            buffered.append(message)
+            received += len(message.get("body", b""))
+            if received > self.limit:
                 await self._refuse(send)
+                return
+            if not message.get("more_body"):
+                break
+        await self.app(scope, self._replay(buffered, receive), send)
+
+    @staticmethod
+    def _replay(buffered, receive):
+        async def replay():
+            if buffered:
+                return buffered.pop(0)
+            return await receive()
+        return replay
 
     @staticmethod
     async def _refuse(send):
