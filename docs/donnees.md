@@ -25,7 +25,9 @@ the same file; machine tokens are refused (403) on `identity = "user"` addons.
   spellings never share a file. A file enrolled under the old name (folded, cut to 64, no
   suffix) is still read and rewritten there when the new name does not exist yet and the `sub`
   it holds is the same subject, NFC-normalised (`user_file`); another subject that folds to
-  the same name gets its own file. The real spelling is in the `sub` key of the record.
+  the same name gets its own file. An old file with no readable `sub` (unreadable, not an
+  object, `sub` missing or not text) is not handed to anyone: its owner enrols again under the
+  new name. The real spelling is in the `sub` key of the record.
 - **Encoding**: one JSON object, written with `json.dump` (no indentation).
 - **Permissions**: file mode `0600`, set at creation (`open_private` in `_common.py`:
   `os.open(..., 0o600)`, so the file is never readable by others, even briefly). `withings`

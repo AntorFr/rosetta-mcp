@@ -123,7 +123,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   cross-site POST on the `quotas` enrolment form.
 - Verdict: fixed by `rosetta-revue-securite-sujets-distincts` (a folded or truncated name
   gets a 16-hex SHA-256 suffix of the exact subject; the old name is still read and
-  rewritten when it exists and its `sub` is the same subject (NFC), no account lost), by `rosetta-revue-securite-callback-sujet`
+  rewritten when it exists and its `sub` is the same subject (NFC); an old file without a readable `sub` is read by nobody and its owner enrols again), by `rosetta-revue-securite-callback-sujet`
   (a `Remote-User` that differs from the `state` subject is refused with 403 and writes
   nothing; no header, or the same one, passes as before) and by
   `rosetta-revue-securite-enroll-origine` (a POST whose `Origin`, else `Referer`, is not
