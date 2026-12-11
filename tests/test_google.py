@@ -986,3 +986,77 @@ def test_calendar_delete_mails_who_was_asked_and_refuses_a_bad_choice(enrolled, 
     before = len(seen)
     out = run(google.calendar_delete("ev1", send_updates="parfois"))
     assert "inconnu" in out["error"] and len(seen) == before
+
+
+# --- _pdf_to_text : lecture bornée (pages et caractères) ---------------------
+
+class _FakePage:
+    def __init__(self, text, counter):
+        self._text, self._counter = text, counter
+
+    def extract_text(self):
+        self._counter.append(1)
+        return self._text
+
+
+def _fake_pdf(monkeypatch, texts):
+    import pypdf
+    reads: list[int] = []
+
+    class _Reader:
+        def __init__(self, stream):
+            self.pages = (_FakePage(t, reads) for t in texts)  # lazy, one-shot
+
+    monkeypatch.setattr(pypdf, "PdfReader", _Reader)
+    return reads
+
+
+def test_pdf_to_text_stops_at_text_limit(monkeypatch):
+    reads = _fake_pdf(monkeypatch, ("x" * 1000 for _ in range(10_000)))
+    text = google._pdf_to_text(b"%PDF-")
+    assert len(reads) == 20
+    assert len(text) > google.ATTACHMENT_TEXT_LIMIT
+
+
+def test_pdf_to_text_caps_pages_on_empty_pdf(monkeypatch):
+    reads = _fake_pdf(monkeypatch, ("" for _ in range(10_000)))
+    assert google._pdf_to_text(b"%PDF-") == "\n" * (google.PDF_PAGES_MAX - 1)
+    assert len(reads) == google.PDF_PAGES_MAX == 200
+
+
+def test_pdf_to_text_blank_pages_do_not_count_toward_limit(monkeypatch):
+    reads = _fake_pdf(monkeypatch, ("   \n " for _ in range(10_000)))
+    google._pdf_to_text(b"%PDF-")
+    assert len(reads) == 200
+
+
+def test_pdf_to_text_short_pdf_unchanged(monkeypatch):
+    reads = _fake_pdf(monkeypatch, ["Page un", None, "Page trois"])
+    assert google._pdf_to_text(b"%PDF-") == "Page un\n\nPage trois"
+    assert len(reads) == 3
+
+
+def test_pdf_to_text_exactly_at_limit_reads_on(monkeypatch):
+    # 20000 chars exactly (no separator slack): not yet "more than" the limit
+    reads = _fake_pdf(monkeypatch, [("x" * 19999), "y", "z", "w"])
+    text = google._pdf_to_text(b"%PDF-")
+    assert text.startswith("x" * 19999 + "\ny")
+    assert len(reads) == 2
+
+
+def test_mail_attachment_pdf_big_output_is_truncated_with_marker(enrolled, monkeypatch):
+    _fake_pdf(monkeypatch, ("x" * 1000 for _ in range(10_000)))
+    payload = base64.urlsafe_b64encode(b"%PDF-1.4 fake").decode()
+
+    def handler(request):
+        if request.url.host == "oauth2.googleapis.com":
+            return httpx.Response(200, json={"access_token": "at-1", "expires_in": 3600})
+        if "/attachments/" in request.url.path:
+            return httpx.Response(200, json={"data": payload})
+        return httpx.Response(200, json=_msg_with_attachment("gros.pdf", "application/pdf"))
+
+    monkeypatch.setattr(google, "_transport", mock(handler))
+    out = run(google.mail_attachment("m1", "att-1"))
+    assert out["text"].startswith("x" * 1000)
+    assert len(out["text"]) < google.ATTACHMENT_TEXT_LIMIT + 1000
+    assert "20000" in out["text"] or "tronqu" in out["text"].lower()
