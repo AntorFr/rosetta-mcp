@@ -540,7 +540,8 @@ def test_enrolment_recovers_utf8_mangled_header(data_dir, monkeypatch):
         monkeypatch.setattr(google, "_transport", mock(handler))
         r = client.get(f"/google/callback?code=abc&state={state}")
         assert r.status_code == 200 and "Sébastien" in r.text
-    stored = json.loads((data_dir / "users" / "S_bastien.json").read_text())
+    stored = json.loads(open(google._user_file("Sébastien")).read())
+    assert not (data_dir / "users" / "S_bastien.json").exists()
     assert stored["sub"] == "Sébastien"
 
 
