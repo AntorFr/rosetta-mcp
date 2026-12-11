@@ -68,6 +68,7 @@ from ._common import (
     enrol_page,
     http_client,
     new_server,
+    open_private,
     remote_user,
     retour_d_un_autre,
 )
@@ -163,9 +164,8 @@ async def _access_token(sub: str) -> str | dict:
     if data.get("refresh_token"):
         user["refresh_token"] = data["refresh_token"]
         user["refreshed_at"] = int(time.time())
-        with open(_user_file(sub), "w") as f:
+        with open_private(_user_file(sub)) as f:
             json.dump(user, f)
-        os.chmod(_user_file(sub), 0o600)
     token = data["access_token"]
     _token_cache[sub] = (token, time.time() + int(data.get("expires_in", 28800)) - 120)
     return token
@@ -861,10 +861,9 @@ async def callback(request):
                      "authorization tokens » dans les réglages de l'App, puis réessayer.", 400)
     os.makedirs(os.path.join(_data_dir(), "users"), exist_ok=True)
     path = _user_file(sub)
-    with open(path, "w") as f:
+    with open_private(path) as f:
         json.dump({"sub": sub, "refresh_token": data["refresh_token"],
                    "enrolled_at": int(time.time())}, f)
-    os.chmod(path, 0o600)
     _token_cache.pop(sub, None)
     return _page("🔏", "Compte enrôlé",
                  f"Le compte GitHub de <b>{html.escape(sub, quote=False)}</b> est désormais au service de la maison. "

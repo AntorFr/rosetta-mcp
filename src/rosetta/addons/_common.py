@@ -217,15 +217,22 @@ def read_user(path: str, default=None):
         return default
 
 
+def open_private(path: str, mode: str = "w"):
+    """Open `path` for writing, born 0600 (`os.open`), never wider even for an instant.
+    A file that already exists keeps its mode on open, hence the `chmod`."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.chmod(path, 0o600)
+    return os.fdopen(fd, mode)
+
+
 def write_user(path: str, record: dict) -> None:
-    """Atomic (`.tmp` + chmod 600 + replace): the refresh token may rotate, and a
+    """Atomic (`.tmp` born 0600 + replace): the refresh token may rotate, and a
     half-written file is a lost credential - there is no way to re-derive it but
     another browser login."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f"{path}.tmp"
-    with open(tmp, "w") as f:
+    with open_private(tmp) as f:
         json.dump(record, f)
-    os.chmod(tmp, 0o600)
     os.replace(tmp, path)
 
 
@@ -246,9 +253,8 @@ def state_key(data_dir: str) -> bytes:
     except FileNotFoundError:
         key = secrets.token_bytes(32)
         os.makedirs(data_dir, exist_ok=True)
-        with open(path, "wb") as f:
+        with open_private(path, "wb") as f:
             f.write(key)
-        os.chmod(path, 0o600)
         return key
 
 

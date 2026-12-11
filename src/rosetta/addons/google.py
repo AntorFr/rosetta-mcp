@@ -64,6 +64,7 @@ from ._common import (
     enrol_page,
     http_client,
     new_server,
+    open_private,
     remote_user,
     retour_d_un_autre,
     state_codec,
@@ -1358,14 +1359,13 @@ async def callback(request):
         return _page("🛑", "Échange refusé par Google", f"Détail : {html.escape(str(detail), quote=False)}. Reprendre depuis /google/enroll.", 502)
     os.makedirs(os.path.join(_data_dir(), "users"), exist_ok=True)
     path = _user_file(sub)
-    with open(path, "w") as f:
+    with open_private(path) as f:
         json.dump({
             "sub": sub,
             "refresh_token": data["refresh_token"],
             "scopes": data.get("scope", "").split(),
             "enrolled_at": int(time.time()),
         }, f)
-    os.chmod(path, 0o600)
     _token_cache.pop(sub, None)
     return _page("🔏", "Compte enrôlé",
                  f"Le compte Google de <b>{html.escape(sub, quote=False)}</b> est désormais au service de la maison. "
