@@ -154,7 +154,7 @@ def _tools() -> dict:
         tools = asyncio.run(module.mcp.list_tools())
         out[name] = sorted(
             ({"name": t.name, "description": inspect.cleandoc(t.description) if t.description else t.description,
-              "inputSchema": t.inputSchema}
+              "inputSchema": t.input_schema}
              for t in tools),
             key=lambda t: t["name"],
         )

@@ -136,7 +136,7 @@ def test_contacts_personnels_toujours_par_defaut_tant_que_r_open():
 def test_yt_dlp_reste_un_plancher_non_epingle_tant_que_r_open():
     if _statut("yt-dlp") != "open":
         return  # décidé par l'opérateur : l'état du code n'est plus celui de la recommandation
-    assert '"yt-dlp>=2025.1"' in (ROOT / "pyproject.toml").read_text()
+    assert '"yt-dlp>=2026.12.6"' in (ROOT / "pyproject.toml").read_text()
 
 
 def test_image_de_base_sans_digest_tant_que_r_open():
