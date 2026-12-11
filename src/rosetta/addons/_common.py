@@ -230,14 +230,30 @@ def safe_legacy(sub: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
 
 
+def _sujet_du_fichier(path: str) -> str | None:
+    """Le sujet exact écrit dans un fichier d'identifiants (`sub`), ou None."""
+    try:
+        with open(path) as f:
+            sub = json.load(f).get("sub")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return sub if isinstance(sub, str) else None
+
+
 def user_file(data_dir: str, sub: str) -> str:
     """Le fichier d'identifiants de `sub`. Un fichier déjà enrôlé sous l'ancien nom
-    (et pas encore sous le nouveau) reste lu et réécrit là : aucun compte perdu."""
+    (et pas encore sous le nouveau) reste lu et réécrit là, mais seulement pour le
+    sujet qui l'a enrôlé : le `sub` qu'il porte, s'il en porte un (tous les
+    enrôlements l'écrivent), doit égaler `sub` (NFC). Sinon, le
+    nouveau nom : un homonyme replié (« Sàbastien » pour « Sébastien ») n'en hérite pas."""
     users = os.path.join(data_dir, "users")
     path = os.path.join(users, f"{safe(sub)}.json")
     ancien = os.path.join(users, f"{safe_legacy(sub)}.json")
     if ancien != path and not os.path.exists(path) and os.path.exists(ancien):
-        return ancien
+        propre = _sujet_du_fichier(ancien)
+        nfc = unicodedata.normalize
+        if propre is None or nfc("NFC", propre) == nfc("NFC", sub):
+            return ancien
     return path
 
 
