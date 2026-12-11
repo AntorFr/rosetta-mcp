@@ -88,9 +88,9 @@ Tool descriptions are in French - runtime UX for the household agents.
 """
 
 import asyncio
+import html
 import logging
 import os
-import re
 import time
 import unicodedata
 from datetime import datetime, timezone
@@ -106,6 +106,7 @@ from ._common import (
     new_server,
     read_user,
     remote_user,
+    user_file,
     write_user,
 )
 
@@ -126,7 +127,6 @@ API = "https://api.anthropic.com"
 TOKEN_URL = f"{API}/v1/oauth/token"
 USAGE_URL = f"{API}/api/oauth/usage"
 PROFILE_URL = f"{API}/api/oauth/profile"
-
 CLAUDE_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 OAUTH_BETA = "oauth-2025-04-20"
 
@@ -177,12 +177,8 @@ def _data_dir() -> str:
     return os.environ.get("ROSETTA_QUOTAS_DATA", "/data/quotas")
 
 
-def _safe(sub: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", sub)[:64]
-
-
 def _user_file(sub: str) -> str:
-    return os.path.join(_data_dir(), "users", f"{_safe(sub)}.json")
+    return user_file(_data_dir(), sub)
 
 
 _current_sub = current_subject  # cf. _common
@@ -261,20 +257,20 @@ def _enrol_hint(sub: str, provider: str) -> str:
 
 
 def _key(sub: str, provider: str) -> tuple[str, str]:
-    """The cache and lock key for a subject, derived through `_safe()` - the very
-    function that derives the FILE.
+    """The cache and lock key for a subject, derived from the FILE name (`_user_file()`).
 
     ⚠️ Not a detail, and not cosmetic. One subject reaches this module under two
     spellings: a human call carries the Authelia username (`Sébastien`), a
-    machine call carries the enrolled FILENAME, which `_safe()` has already
-    folded (`S_bastien`). Both resolve to the same file, because `_safe()` is
-    idempotent - so keying the lock on the raw spelling gives the same
-    credential TWO different locks, and the serialization that exists to stop a
+    machine call carries the enrolled FILENAME, which `safe()` (`_common.py`)
+    has already folded (`S_bastien-<hash>`). Both resolve to the same file,
+    because `safe()` is idempotent - so keying the lock on the raw spelling
+    gives the same credential TWO different locks, and the serialization that
+    exists to stop a
     rotated refresh token from being burned twice stops serializing exactly
     where the two kinds of caller meet. Everything that keys on a subject goes
     through here.
     """
-    return (_safe(sub), provider)
+    return (os.path.basename(_user_file(sub))[:-5], provider)
 
 
 # Access-token cache: (safe sub, provider) -> (token, epoch expiry). Not a mere
@@ -689,6 +685,33 @@ FORM = """
 """
 
 
+def _origin_of(url: str) -> str:
+    """scheme://host[:port] of a URL, lowercased; "" when it has none."""
+    from urllib.parse import urlsplit  # local: keeps the module's line numbers
+    p = urlsplit(url.strip())
+    if not p.scheme or not p.netloc:
+        return ""
+    return f"{p.scheme}://{p.netloc}".lower()
+
+
+def _foreign_origin(request) -> bool:
+    """True when a browser says the POST comes from another site.
+
+    `Origin` first, `Referer` otherwise. Neither header: not a browser POST
+    from another site (a browser always sends one of them), so it passes. No
+    `ROSETTA_EXTERNAL_URL`: nothing to compare with, no check.
+    """
+    expected = _origin_of(os.environ.get("ROSETTA_EXTERNAL_URL", ""))
+    if not expected:
+        return False
+    sent = request.headers.get("origin")
+    if sent is None:
+        sent = request.headers.get("referer")
+    if sent is None or not sent.strip():
+        return False
+    return _origin_of(sent) != expected
+
+
 async def enroll(request):
     """GET: the form. POST: probe the pasted credential, then keep it."""
     sub = remote_user(request)
@@ -697,9 +720,13 @@ async def enroll(request):
                           "Cette page doit être ouverte à travers le portail "
                           "d'authentification.", status=403)
 
+    if request.method == "POST" and _foreign_origin(request):
+        return enrol_page("quotas", "🔒", "Origine refusée",
+                          "Cette requête ne vient pas de ce site.", status=403)
+
     if request.method == "GET":
         return enrol_page(
-            "quotas", "📊", f"Enrôler un abonnement pour « {sub} »",
+            "quotas", "📊", f"Enrôler un abonnement pour « {html.escape(sub, quote=False)} »",
             "Collez le jeton de renouvellement d'un login Claude. Il reste sur le "
             "serveur : les agents ne le voient jamais.", extra=FORM)
 
@@ -728,7 +755,8 @@ async def enroll(request):
         # Put back exactly what was there, including "nothing".
         _write_user(sub, previous)
         _token_cache.pop(_key(sub, "claude"), None)
-        return enrol_page("quotas", "⚠️", "Jeton refusé", probe["error"],
+        return enrol_page("quotas", "⚠️", "Jeton refusé",
+                          html.escape(str(probe["error"]), quote=False),
                           extra=FORM, status=400)
 
     _usage_cache[_key(sub, "claude")] = (probe, time.time())

@@ -18,14 +18,22 @@ the same file; machine tokens are refused (403) on `identity = "user"` addons.
 
 ## Common to the four stores
 
-- **File name**: `<data dir>/users/<safe>.json`, where `<safe>` is the subject with every
-  character outside `[A-Za-z0-9_.-]` replaced by `_`, cut to 64 characters. The accents are
-  therefore lost in the name; the real spelling is in the `sub` key of the record.
+- **File name**: `<data dir>/users/<safe>.json`, where `<safe>` (`safe()` in `_common.py`)
+  is the subject unchanged when it only holds `[A-Za-z0-9_.-]` and at most 64 characters.
+  Otherwise every other character becomes `_`, the name is cut to 47 characters and a
+  suffix `-<16 hex>` (SHA-256 of the exact subject) is added, 64 characters at most: two
+  spellings never share a file. A file enrolled under the old name (folded, cut to 64, no
+  suffix) is still read and rewritten there when the new name does not exist yet and the `sub`
+  it holds is the same subject, NFC-normalised (`user_file`); another subject that folds to
+  the same name gets its own file. An old file with no readable `sub` (unreadable, not an
+  object, `sub` missing or not text) is not handed to anyone: its owner enrols again under the
+  new name. The real spelling is in the `sub` key of the record.
 - **Encoding**: one JSON object, written with `json.dump` (no indentation).
-- **Permissions**: file mode `0600`. `withings` and `quotas` write through
-  `write_user` (`_common.py`): a `<file>.tmp` is written, chmod'ed, then `os.replace`d
-  (atomic). `google` (enrolment callback) and `github` write the file directly
-  (`open(..., "w")` then `chmod 600`), not atomically.
+- **Permissions**: file mode `0600`, set at creation (`open_private` in `_common.py`:
+  `os.open(..., 0o600)`, so the file is never readable by others, even briefly). `withings`
+  and `quotas` write through `write_user` (`_common.py`): a `<file>.tmp` is created in
+  `0600`, then `os.replace`d (atomic). `google` (enrolment callback) and `github` write the
+  file directly through `open_private`, not atomically.
 - **Keys**: all four records have `sub` (the subject, string), `refresh_token` (string) and
   `enrolled_at` (integer, epoch seconds) — in `quotas`, `refresh_token` and `enrolled_at` sit
   inside `providers.claude`. When a refresh rotates the token, `refreshed_at`

@@ -1,7 +1,7 @@
 # Rosetta — architecture
 
 Status of this file: the *Organs*, *Security* and *Deployment* sections describe the code
-as it is after the `rosetta-qualite` cleanup (v0.30.0); `AD-n` entries are decisions, the
+as it is after the `rosetta-qualite` cleanup (v0.30.0) and the `rosetta-revue-securite` review (v0.33.1); `AD-n` entries are decisions, the
 first ones taken by the quality epic; the `AD-doc-n` of *Durable decisions from the
 logbook* are the choices that the retired `.agent/status.md` taught and the code still
 shows.
@@ -72,6 +72,82 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   from per-subject files created mode 600, written atomically; none is returned in a tool
   answer (I-1).
 - **Network**: no TLS here, the ingress terminates it; the container listens on 8200.
+
+#### Identity gate
+
+- Reviewed: the JWT middleware (`auth.py`): accepted algorithms, issuers, audiences, and the
+  keys fetch from the IdP's JWKS.
+- Threat: a token carrying the trusted issuer and an unknown `kid` makes the key client
+  fetch the JWKS again on every unauthenticated request, which amplifies traffic towards
+  the IdP without any identity.
+- Verdict: fixed by `rosetta-revue-securite-jwks-cache` (an unknown `kid` triggers at most
+  one refresh per issuer and per 60 s window, failures included; a known `kid` is served
+  from the cache). Algorithms, issuers and audiences are sound. The anonymous catalogue
+  window is accepted, see AD-doc-3.
+
+#### Outbound requests of addons
+
+- Reviewed: every address an addon builds or follows from caller input: the `verbatim` URL
+  and subtitle tracks, the `github` and `git` repository, path and ref.
+- Threat: server-side request forgery. An internal or metadata address requested by the
+  hub (`verbatim`), or a `?`, `#` or `..` in a repository, path or ref reaching another
+  API route with the App token (`github`, `git`).
+- Verdict: fixed by `rosetta-revue-securite-verbatim-ssrf` (only http/https, host not
+  resolving to a private, loopback, link-local or reserved address, checked on the input
+  URL and on every track and redirect the hub follows; an error no longer quotes an
+  internal response body) and by `rosetta-revue-securite-github-chemins` (owner/name
+  validated, path and ref encoded or refused). Limit of the `verbatim` fix: the check
+  resolves the host, then yt-dlp resolves it again by itself; a DNS rebind between the two
+  is not covered.
+
+#### Secrets and logs
+
+- Reviewed: what leaves the hub without identity (`/health`, `/`) and the files that hold
+  user credentials and the signing key of the OAuth `state`.
+- Threat: an addon exception message (a path, an internal address, a piece of
+  configuration) served to anyone through `/health`; credential files readable by other
+  users of the container between creation and `chmod`.
+- Verdict: fixed by `rosetta-revue-securite-health-detail` (only the exception class is
+  served, the full message stays in the log; "missing env" keeps listing variable names
+  only) and by `rosetta-revue-securite-secrets-0600` (credential files are created mode 600
+  at `os.open`, not narrowed afterwards).
+
+#### Identity of the person behind a file
+
+- Reviewed: how a subject becomes a credential file name, and which person a file or an
+  OAuth return is bound to (`safe`, `user_file`, `retour_d_un_autre` in `addons/_common.py`;
+  the enrolment routes of `google`, `github`, `withings`, `quotas`).
+- Threat: two subjects folding to the same file name (`Sébastien` and `Sàbastien` both
+  became `S_bastien`), so one person's credentials were read and overwritten by another; an
+  OAuth return whose signed `state` names person A completed in the browser of person B; a
+  cross-site POST on the `quotas` enrolment form.
+- Verdict: fixed by `rosetta-revue-securite-sujets-distincts` (a folded or truncated name
+  gets a 16-hex SHA-256 suffix of the exact subject; the old name is still read and
+  rewritten when it exists and its `sub` is the same subject (NFC); an old file without a readable `sub` is read by nobody and its owner enrols again), by `rosetta-revue-securite-callback-sujet`
+  (a `Remote-User` that differs from the `state` subject is refused with 403 and writes
+  nothing; no header, or the same one, passes as before) and by
+  `rosetta-revue-securite-enroll-origine` (a POST whose `Origin`, else `Referer`, is not
+  `ROSETTA_EXTERNAL_URL` is refused with 403; neither header, or no
+  `ROSETTA_EXTERNAL_URL`, passes).
+
+#### Attachment parsing
+
+- Reviewed: the text extraction of a Gmail or Drive attachment (`google.py`).
+- Threat: a PDF with thousands of pages read in full costs the hub unbounded time and
+  memory.
+- Verdict: fixed by `rosetta-revue-securite-pdf-borne` (pages are read one by one and
+  reading stops once the text exceeds `ATTACHMENT_TEXT_LIMIT`, or after `PDF_PAGES_MAX` =
+  200 pages; a short PDF is unchanged). Limit: a decompression bomb inside a single pypdf
+  stream is not covered by the page cap.
+
+#### Enrolment pages
+
+- Reviewed: the enrolment pages of `google`, `github`, `withings` and `quotas`
+  (`enrol_page`).
+- Threat: stored or reflected HTML. The user name, the provider's error detail and the
+  quota probe error were inserted unescaped and ran in the page.
+- Verdict: fixed by `rosetta-revue-securite-pages-echappees` (these values are escaped at
+  insertion; the markup supplied by the addon, `extra`, stays as is).
 
 ### Deployment
 
@@ -480,8 +556,9 @@ These addons file a credential that rotates at each refresh: `github` stores the
 token it receives, `withings` and `quotas` also write it atomically before use and refresh
 under a per-subject lock; two replicas would burn each other's token.
 The lock key is derived the same way as the file name (`_key()` in `quotas`), because one
-subject has two spellings (`Sébastien` from a user call, `S_bastien` read back from the file
-name) and two locks would stop serialising where both kinds of caller meet. `withings` reads
+subject has two spellings (`Sébastien` from a user call, the folded form read back from a
+file enrolled under the old name) and two locks would stop serialising where both kinds of
+caller meet. `withings` reads
 the real status in the body (every answer is HTTP 200) and keeps measures in `Decimal`
 (`value × 10^unit`). The deployment stays at one replica.
 
@@ -502,7 +579,7 @@ owner is an error, never a guess.
 wherever it runs best). (1) The suite is declared in `.sdlc.yaml` (`tests:` — `commande`
 `scripts/suite-attestee.sh`, `rapport` `resultats.xml`, `format` `junit`, `delai` `15m`; the
 pytest alone measured 70 s on a pod, the whole command 4 min 21 s with a cold virtualenv; `delai` covers the latter). Two optional fields
-complete it: `local` (the local level, equal to `commande`: 663 tests, the slowest 3.5 s, no
+complete it: `local` (the local level, equal to `commande`: 1038 tests, the slowest 3.5 s, no
 slow class to exclude) and `rejouer` (`scripts/rejouer.sh {tests}`, which replays only the
 named tests, same JUnit report, no lint or coverage, error on an unknown name). The script is what
 `docker-publish.yml` ran before and nothing else: build a virtualenv, `pip install -e .[dev]`,
