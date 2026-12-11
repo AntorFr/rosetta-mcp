@@ -311,8 +311,8 @@ in the task review. Rejected: unifying the variants — it changes a visible val
   (`None` in withings, `{}` in quotas). Extracted with a `default` parameter; the file
   format (`docs/donnees.md`) is read and written byte for byte as before. google and github
   keep their own store (non-atomic or multi-reader paths differ): named, not touched.
-- **Signed OAuth `state`**: google and withings are identical (`expiry.sub.sig`, full
-  hexdigest, 600 s, key in `state.key`) and are extracted. github's differs (`sub|ts|sig`,
+- **Signed OAuth `state`**: google and withings are identical (`expiry.nonce.base64url(sub).sig`,
+  full hexdigest, 600 s, key in `state.key`, single use, AD-dependances-5) and are extracted. github's differs (`sub|ts|sig`,
   truncated digest, key derived from the client secret): it **stays**, since unifying
   would invalidate states in flight and change a token.
 - **Current subject**: `_current_sub()` is identical in github, quotas and withings, and is
