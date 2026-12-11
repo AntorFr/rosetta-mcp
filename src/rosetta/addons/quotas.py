@@ -261,10 +261,11 @@ def _key(sub: str, provider: str) -> tuple[str, str]:
 
     ⚠️ Not a detail, and not cosmetic. One subject reaches this module under two
     spellings: a human call carries the Authelia username (`Sébastien`), a
-    machine call carries the enrolled FILENAME, which `_safe()` has already
-    folded (`S_bastien`). Both resolve to the same file, because `_safe()` is
-    idempotent - so keying the lock on the raw spelling gives the same
-    credential TWO different locks, and the serialization that exists to stop a
+    machine call carries the enrolled FILENAME, which `safe()` (`_common.py`)
+    has already folded (`S_bastien-<hash>`). Both resolve to the same file,
+    because `safe()` is idempotent - so keying the lock on the raw spelling
+    gives the same credential TWO different locks, and the serialization that
+    exists to stop a
     rotated refresh token from being burned twice stops serializing exactly
     where the two kinds of caller meet. Everything that keys on a subject goes
     through here.
