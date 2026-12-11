@@ -71,6 +71,9 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 - **Secrets**: provider keys come from the environment (`required_env`), user credentials
   from per-subject files created mode 600, written atomically; none is returned in a tool
   answer (I-1).
+- **PDF attachments**: `mail_attachment` reads a PDF page by page, stops once
+  `ATTACHMENT_TEXT_LIMIT` characters are in hand and never reads more than `PDF_PAGES_MAX`
+  (200) pages. Known limit: a decompression bomb inside a single pypdf stream is not bounded.
 - **Network**: no TLS here, the ingress terminates it; the container listens on 8200.
 
 ### Deployment

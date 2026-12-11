@@ -273,6 +273,11 @@ THREAD_TOTAL_BUDGET = 120000
 
 ATTACHMENT_TEXT_LIMIT = 20000
 ATTACHMENT_RAW_MAX = 10 * 1024 * 1024
+# A PDF is read page by page and abandoned once ATTACHMENT_TEXT_LIMIT is
+# reached, or after this many pages: a booby-trapped PDF must not cost the hub
+# unbounded time and memory. (A decompression bomb inside one pypdf stream is
+# out of reach of this cap - see ARCHITECTURE.md.)
+PDF_PAGES_MAX = 200
 _TEXT_MIMES = {"application/json", "application/xml"}
 
 # Display cap when re-reading a draft. Generous: a draft is our own short prose,
@@ -349,14 +354,24 @@ def _draft_summary(draft: dict) -> dict:
 
 
 def _pdf_to_text(raw: bytes) -> str:
-    """Extract text from a PDF's bytes. Lazy import: pypdf is only pulled when a
-    PDF is actually opened, and it is trivial to stub in tests."""
+    """Extract text from a PDF's bytes, page by page. Stops as soon as more than
+    ATTACHMENT_TEXT_LIMIT characters are in hand (the caller truncates there
+    anyway) or after PDF_PAGES_MAX pages. Lazy import: pypdf is only pulled when
+    a PDF is actually opened, and it is trivial to stub in tests."""
     import io
 
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(raw))
-    return "\n".join((page.extract_text() or "") for page in reader.pages)
+    parts: list[str] = []
+    for n, page in enumerate(reader.pages):
+        if n >= PDF_PAGES_MAX:
+            break
+        text = page.extract_text() or ""
+        parts.append(text)
+        if len("\n".join(parts).strip()) > ATTACHMENT_TEXT_LIMIT:
+            break
+    return "\n".join(parts)
 
 
 # --------------------------------------------------------------------------
