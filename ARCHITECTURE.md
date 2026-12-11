@@ -601,7 +601,7 @@ withings **consumes** it: the nonce is recorded as used in the addon's data dire
 atomically, entries dropped once past their expiry, so the record stays small and survives a
 restart within the ten minutes) and a second presentation before expiry is refused like an expired
 one (same page, same 400). `verify_state` alone stays pure; the consumption is a separate step the
-two callbacks call after a good check, so existing callers and tests of the codec are unaffected.
+two callbacks call after a good check, so callers of the codec are unaffected; only the tests that pin the old ticket format change (B-9 exception). The record of used nonces is a new data file of each of the two addons, described in `docs/donnees.md` by the same task.
 A normal enrolment presents the ticket once and sees nothing. Rosetta runs one process, so a file
 guarded by a lock is enough: no shared store.
 Rejected: a shorter expiry (does not make the ticket single-use); an in-memory set (lost on
