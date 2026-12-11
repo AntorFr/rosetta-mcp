@@ -39,7 +39,7 @@ from starlette.routing import Mount, Route
 
 from . import __version__
 from . import addons as default_addons_package
-from .auth import AuthConfig, BearerJWTMiddleware, protected_resource_metadata
+from .auth import MAX_REQUEST_BODY, AuthConfig, BearerJWTMiddleware, protected_resource_metadata
 
 logger = logging.getLogger("rosetta")
 
@@ -112,6 +112,7 @@ def _build_mounts(addons) -> tuple[list, list]:
             mounts.append(Mount(f"/{addon.name}", app=addon.mcp.streamable_http_app(
                 streamable_http_path="/",
                 stateless_http=True,
+                max_request_body_size=MAX_REQUEST_BODY,
                 # The SDK's DNS-rebinding protection only fits localhost servers and
                 # would 421 any request carrying the public Host header.
                 transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
@@ -184,7 +185,7 @@ def create_app(addons_package=None) -> Starlette:
     ]
 
     app = Starlette(routes=routes, lifespan=lifespan)
-    return BearerJWTMiddleware(app, auth_config)
+    return BearerJWTMiddleware(app, auth_config)  # applies the body-size cap before the token check
 
 
 app = create_app()
