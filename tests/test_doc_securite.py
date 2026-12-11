@@ -19,6 +19,10 @@ def _securite():
     return m.group(1)
 
 
+def _titres_securite():
+    return re.findall(r"^#### (.+)$", _securite(), re.M)
+
+
 def _surface(titre):
     m = re.search(rf"^#### {re.escape(titre)}\n(.*?)(?=^####? |\Z)", _securite(), re.S | re.M)
     assert m, f"sous-titre `#### {titre}` absent sous Security"
@@ -70,10 +74,11 @@ def test_limite_du_rebond_dns_de_verbatim_ecrite():
     assert re.search(r"not covered", corps)
 
 
-def test_les_quatre_autres_taches_ne_sont_pas_nommees_dans_les_surfaces_ajoutees():
-    texte = "\n".join(_surface(t) for t in SURFACES)
+def test_les_quatre_autres_taches_sont_nommees_au_verdict_de_leur_surface():
+    # Critère amendé (Monsieur, 10/12) : plus aucune surface n'attend une décision, chaque correctif a sa fiche.
+    verdicts = " ".join(re.sub(r"\s+", " ", _verdict(t)) for t in _titres_securite())
     for t in AUTRES:
-        assert t not in texte, t
+        assert f"`rosetta-revue-securite-{t}`" in verdicts, t
 
 
 def test_pas_de_liste_de_securite_dans_le_texte_ajoute():
