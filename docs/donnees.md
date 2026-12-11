@@ -18,9 +18,13 @@ the same file; machine tokens are refused (403) on `identity = "user"` addons.
 
 ## Common to the four stores
 
-- **File name**: `<data dir>/users/<safe>.json`, where `<safe>` is the subject with every
-  character outside `[A-Za-z0-9_.-]` replaced by `_`, cut to 64 characters. The accents are
-  therefore lost in the name; the real spelling is in the `sub` key of the record.
+- **File name**: `<data dir>/users/<safe>.json`, where `<safe>` (`safe()` in `_common.py`)
+  is the subject unchanged when it only holds `[A-Za-z0-9_.-]` and at most 64 characters.
+  Otherwise every other character becomes `_`, the name is cut to 47 characters and a
+  suffix `-<16 hex>` (SHA-256 of the exact subject) is added, 64 characters at most: two
+  spellings never share a file. A file enrolled under the old name (folded, cut to 64, no
+  suffix) is still read and rewritten there when the new name does not exist yet
+  (`user_file`). The real spelling is in the `sub` key of the record.
 - **Encoding**: one JSON object, written with `json.dump` (no indentation).
 - **Permissions**: file mode `0600`, set at creation (`open_private` in `_common.py`:
   `os.open(..., 0o600)`, so the file is never readable by others, even briefly). `withings`

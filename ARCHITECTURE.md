@@ -112,6 +112,34 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   only) and by `rosetta-revue-securite-secrets-0600` (credential files are created mode 600
   at `os.open`, not narrowed afterwards).
 
+#### Identity of the person behind a file
+
+- Reviewed: how a subject becomes a credential file name, and which person a file or an
+  OAuth return is bound to (`safe`, `user_file`, `retour_d_un_autre` in `addons/_common.py`;
+  the enrolment routes of `google`, `github`, `withings`, `quotas`).
+- Threat: two subjects folding to the same file name (`Sébastien` and `Sàbastien` both
+  became `S_bastien`), so one person's credentials were read and overwritten by another; an
+  OAuth return whose signed `state` names person A completed in the browser of person B; a
+  cross-site POST on the `quotas` enrolment form.
+- Verdict: fixed by `rosetta-revue-securite-sujets-distincts` (a folded or truncated name
+  gets a 16-hex SHA-256 suffix of the exact subject; the old name is still read and
+  rewritten when it exists, no account lost), by `rosetta-revue-securite-callback-sujet`
+  (a `Remote-User` that differs from the `state` subject is refused with 403 and writes
+  nothing; no header, or the same one, passes as before) and by
+  `rosetta-revue-securite-enroll-origine` (a POST whose `Origin`, else `Referer`, is not
+  `ROSETTA_EXTERNAL_URL` is refused with 403; neither header, or no
+  `ROSETTA_EXTERNAL_URL`, passes).
+
+#### Attachment parsing
+
+- Reviewed: the text extraction of a Gmail or Drive attachment (`google.py`).
+- Threat: a PDF with thousands of pages read in full costs the hub unbounded time and
+  memory.
+- Verdict: fixed by `rosetta-revue-securite-pdf-borne` (pages are read one by one and
+  reading stops once the text exceeds `ATTACHMENT_TEXT_LIMIT`, or after `PDF_PAGES_MAX` =
+  200 pages; a short PDF is unchanged). Limit: a decompression bomb inside a single pypdf
+  stream is not covered by the page cap.
+
 #### Enrolment pages
 
 - Reviewed: the enrolment pages of `google`, `github`, `withings` and `quotas`
