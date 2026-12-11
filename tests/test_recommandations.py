@@ -50,7 +50,8 @@ def test_chaque_entree_a_les_cinq_parties_dans_l_ordre():
                                        "**Recommendation.**", "**Status.**")]
         assert all(p >= 0 for p in pos), rid
         assert pos == sorted(pos), rid
-        assert re.search(r"\*\*Status\.\*\* `open`", corps), rid
+        attendu = "accepted" if rid == "R-3" else "open"
+        assert re.search(rf"\*\*Status\.\*\* `{attendu}`", corps), rid
 
 
 def test_au_moins_deux_options_et_recommandation_parmi_elles():

@@ -200,6 +200,19 @@ Once started with auth off, an addon answers MCP over POST on its slash-terminat
 
 `scripts/suite-attestee.sh` is enough to judge a change locally: it recreates `.venv-suite` from scratch and takes a few minutes. `.agent/status.md` holds the current state and live pitfalls.
 
+Production dependencies (direct and transitive) are frozen in `requirements.lock`: `==` and hashes,
+all platforms; the image installs from it alone (`pip install --require-hashes -r requirements.lock`,
+then `--no-deps .`). `pyproject.toml` keeps floors. `yt-dlp` is frozen like the rest (R-3) and bumped on
+purpose when `verbatim` stops answering. To bump, with [uv](https://docs.astral.sh/uv/) installed
+outside the repository:
+
+```bash
+uv pip compile pyproject.toml --universal --generate-hashes -o requirements.lock   # all; add -P yt-dlp to bump one
+```
+
+Read the diff, raise the floors in `pyproject.toml` to the locked versions, run the suite, commit.
+The command rewrites the header: put back the line naming the uv version used.
+
 To run it as the container (auth off, no secrets, local only):
 
 ```bash

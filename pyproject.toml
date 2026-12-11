@@ -20,11 +20,11 @@ dependencies = [
     # database - a slim base image is not guaranteed to ship one. Carry the
     # fallback rather than depend on the answer.
     "tzdata>=2026.6",
-    # `verbatim` resolves the subtitles a platform publishes. Deliberately NOT
-    # pinned: a yt-dlp a few months old does not degrade, it stops — the site
-    # changes its player and every older version fails on every video at once.
-    # Rebuilding the image IS the maintenance, and a floor is the only bound
-    # that makes sense here.
+    # `verbatim` resolves the subtitles a platform publishes. yt-dlp is frozen in
+    # requirements.lock like every other dependency (docs/recommandations.md R-3,
+    # option B) and bumped on purpose when `verbatim` stops answering: a site
+    # changes its player and an old version fails on every video at once.
+    # The floor here follows the locked version.
     "yt-dlp>=2026.12.6",
 ]
 

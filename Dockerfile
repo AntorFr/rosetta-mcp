@@ -2,14 +2,14 @@
 # one HTTP endpoint, behind one OIDC bearer-token auth layer (Authelia).
 # API keys live here (server side); agents only ever hold an access token.
 
-# --- Build stage: install the package into a self-contained venv ---
+# --- Build stage: dependencies from requirements.lock alone (hashes enforced), then the package ---
 FROM python:3.12-slim AS build
-
 WORKDIR /src
-COPY pyproject.toml README.md ./
+COPY requirements.lock pyproject.toml README.md ./
 COPY src ./src
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir .
+    && /opt/venv/bin/pip install --no-cache-dir --require-hashes -r requirements.lock \
+    && /opt/venv/bin/pip install --no-cache-dir --no-deps .
 
 # --- Runtime ---
 FROM python:3.12-slim
