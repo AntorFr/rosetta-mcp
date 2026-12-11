@@ -96,35 +96,39 @@ def data_dirs(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("mod", [google, withings])
-def test_state_google_withings_expiry_sub_sig_digest_complet(data_dirs, mod):
+def test_state_google_withings_expiry_nonce_sub_sig_digest_complet(data_dirs, mod):
     before = int(time.time())
     state = mod._sign_state("léa")
     raw = base64.urlsafe_b64decode(state.encode()).decode()
-    expiry, sub, sig = raw.split(".", 2)
-    assert sub == "léa"
+    expiry, nonce, sub64, sig = raw.split(".")
+    assert base64.urlsafe_b64decode(sub64).decode() == "léa"
     assert before + 600 <= int(expiry) <= int(time.time()) + 600
-    attendu = hmac.new(KEY, f"{expiry}.léa".encode(), hashlib.sha256).hexdigest()
+    attendu = hmac.new(KEY, f"{expiry}.{nonce}.{sub64}".encode(), hashlib.sha256).hexdigest()
     assert sig == attendu
     assert len(sig) == 64
     assert mod._verify_state(state) == "léa"
 
 
 @pytest.mark.parametrize("mod", [google, withings])
-def test_state_ancien_format_litteral_accepte(data_dirs, mod):
+def test_state_ancien_format_litteral_refuse(data_dirs, mod):
     expiry = int(time.time()) + 300
     sig = hmac.new(KEY, f"{expiry}.bob".encode(), hashlib.sha256).hexdigest()
     ancien = base64.urlsafe_b64encode(f"{expiry}.bob.{sig}".encode()).decode()
-    assert mod._verify_state(ancien) == "bob"
+    assert mod._verify_state(ancien) is None
 
 
 @pytest.mark.parametrize("mod", [google, withings])
 def test_state_expire_ou_falsifie_refuse(data_dirs, mod):
     passe = int(time.time()) - 5
-    sig = hmac.new(KEY, f"{passe}.bob".encode(), hashlib.sha256).hexdigest()
-    expire = base64.urlsafe_b64encode(f"{passe}.bob.{sig}".encode()).decode()
+    sub64 = base64.urlsafe_b64encode(b"bob").decode()
+    sig = hmac.new(KEY, f"{passe}.n.{sub64}".encode(), hashlib.sha256).hexdigest()
+    expire = base64.urlsafe_b64encode(f"{passe}.n.{sub64}.{sig}".encode()).decode()
     assert mod._verify_state(expire) is None
     bon = mod._sign_state("bob")
-    raw = base64.urlsafe_b64decode(bon.encode()).decode().replace(".bob.", ".eve.")
+    eve64 = base64.urlsafe_b64encode(b"eve").decode()
+    brut = base64.urlsafe_b64decode(bon.encode()).decode()
+    raw = brut.replace(f".{sub64}.", f".{eve64}.")
+    assert raw != brut
     assert mod._verify_state(base64.urlsafe_b64encode(raw.encode()).decode()) is None
     assert mod._verify_state("pas-un-state") is None
     assert mod._verify_state("") is None
