@@ -45,17 +45,17 @@ Mock-up: `docs/maquettes/accord-youtube.html`. The page shows no video title and
 | addon not provisioned | Configuration absente | Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire. |
 
 How each state is reached, and what identifies it. "Half" is the one of the return address Google called, whatever the ticket says; « Recommencer » leads
-to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the playlists, `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll` for the history. Above the title the card always says « Rosetta · YouTube ».
-*date* is written « 24 juin 2027 », in the house time zone. *code* is Google's own (« server_error »), or « HTTP 503 », « injoignable », « sans_jeton ».
+to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the playlists, `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll` for the history. Above the title the card always says « Rosetta · YouTube », the browser tab « rosetta — YouTube ».
+*date* is written « 24 juin 2027 » (« 1er juillet 2027 »), in the house time zone. *code* is Google's own (« server_error »), or « HTTP 503 », « injoignable », « sans_jeton ».
 
 | State | Name in the stub | Glyph | Reached when | HTTP |
 |---|---|---|---|---|
 | playlists granted | `playlists` | 🎞️ | Google gave the grant and the box is ticked | 200 |
 | history granted | `historique` | 🗓️ | same, for the history, with a duration | 200 |
-| duration "once" chosen | `duree` | ⏳ | history only: Google gave no lasting grant | 400 |
+| duration "once" chosen | `duree` | ⏳ | history only: Google lists the access asked but gives no lasting token; never `sans_jeton` for this half | 400 |
 | refused or box left unticked | `refus` | ✋ | the person declined, or Google's answer does not list the access asked (box left unticked) | 400 |
 | link expired or already used | `expire` | ⏳ | the return bears a ticket that is absent, altered, over ten minutes old, already presented, or of the other half | 400 |
-| Google fails | `erreur` | 🛑 | Google returns another error (its code), does not answer (`injoignable`), or lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
+| Google fails | `erreur` | 🛑 | Google returns another error (its code; `HTTP <status>` when the answer has no readable code, or one that is not made of 40 lower-case letters, digits or `_` at most), does not answer (`injoignable`), or, for the playlists, lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
 | return started by another person | `autre` | 🚪 | the person signed in is not the one who started | 403 |
 | addon not provisioned | `absente` | 🧩 | the client file is absent or unreadable, at the start or on return | 500 |
 
@@ -64,5 +64,5 @@ Whatever the state other than the first two, a grant given earlier is left as it
 The stub hub of `tests/` opens each one at `/bouchon/etats/<name>` (dates and codes invented); `refus`, `expire` and `erreur` are shown there for the playlists, `duree` for the history. Slice `rosetta-youtube-playlists` builds the page and all its states; the
 two that only the history provokes are met for real with `rosetta-youtube-historique`.
 
-Extreme content: the only variable parts are a date and a code of 40 characters at most; the code wraps inside the card, which never scrolls sideways at 390 px.
+Extreme content: the only variable parts are a date and a code of 40 characters at most; the code wraps inside the card, which never scrolls sideways at 390 px. The stub hub shows it at `/bouchon/etats/erreur-longue`, with a 40-character code.
 Empty, loading and offline: not applicable — the page is a single answer of the server; before it, the browser shows Google's.
