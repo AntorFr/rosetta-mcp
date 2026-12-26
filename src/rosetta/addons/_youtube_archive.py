@@ -33,6 +33,8 @@ MAX_VALUE_LENGTH = 60
 MAX_DISTINCT_VALUES = 30
 UNEXPECTED = "valeur inattendue"
 NOT_SHOWN = "valeur non montrée"
+# Typographic forms NFKC leaves apart: a name must be found again whichever one it is written with.
+_APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
 _PLAIN_NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _ADDRESS = re.compile(r"://|www\.|@|\b[\w-]+\.(?:com|fr|be|ch|ca|net|org|io|tv|uk|de|me|ly|gg)\b", re.IGNORECASE)
 
@@ -246,15 +248,15 @@ class _Reading:
 
 
 def _fold(text: str) -> str:
-    """Case and spaces ignored."""
-    return "".join(unicodedata.normalize("NFKC", text).casefold().split())
+    """Case, spaces and the shape of an apostrophe ignored."""
+    return "".join(unicodedata.normalize("NFKC", text).translate(_APOSTROPHES).casefold().split())
 
 
 def _label(title: object) -> tuple[tuple[str, str, str] | None, str]:
     """The label of the closed list that opens the title, and the rest of the title."""
     if not isinstance(title, str):
         return None, ""
-    plain = " ".join(unicodedata.normalize("NFKC", title).split()).replace("’", "'")
+    plain = " ".join(unicodedata.normalize("NFKC", title).translate(_APOSTROPHES).split())
     for entry in _LABEL_LIST:
         size = len(entry[0])
         if plain[:size].casefold() == entry[0].casefold() and not plain[size : size + 1].isalnum():
