@@ -273,11 +273,13 @@ and accept again: it follows the same export without asking for another one.
 python scripts/essai_youtube.py --client ~/path/to/client_secret.json --export <number>
 ```
 
-Google allows one export per 24 hours.
+Google allows one export per 24 hours, and keeps an export's data for 14 days (its documentation, not tried): resume within
+that time.
 
 ### The three endings
 
-Copy the last block as it is into the discussion of the `rosetta-youtube` epic: the history half waits for it.
+Copy the last block as it is into the discussion of the `rosetta-youtube` epic, in the store of the development chain (not in this repository): the
+history half waits for it.
 
 | Ending | Exit code | Meaning |
 |---|---|---|

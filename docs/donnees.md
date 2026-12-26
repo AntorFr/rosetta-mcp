@@ -93,6 +93,8 @@ The four stores (google, withings, quotas, github) are read and written as befor
 
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
+Not built yet: the trial command (P-7) stores nothing.
+
 ### Concepts
 
 ```mermaid

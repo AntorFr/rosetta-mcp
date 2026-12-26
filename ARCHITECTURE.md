@@ -1,7 +1,8 @@
 # Rosetta — architecture
 
 Status of this file: the *Organs*, *Security* and *Deployment* sections describe the code
-as it is after the `rosetta-qualite` cleanup (v0.30.0) and the `rosetta-revue-securite` review (v0.33.1); `AD-n` entries are decisions, the
+as it is after the `rosetta-qualite` cleanup (v0.30.0) and the `rosetta-revue-securite` review (v0.33.1), completed since by the
+features that followed (what is announced and not built is said so); `AD-n` entries are decisions, the
 first ones taken by the quality epic; the `AD-doc-n` of *Durable decisions from the
 logbook* are the choices that the retired `.agent/status.md` taught and the code still
 shows.
@@ -429,7 +430,7 @@ Rule: three endings, in the last block printed, and as exit code.
 |---|---|---|
 | `ACCÈS OUVERT` | 0 | the export is complete, **even if the archive cannot be received or read**: the reason is then said (HTML, too large, unknown, storage host unexpected or redirecting, addresses expired), with the size when known |
 | `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope: an `error` in the consent's answer other than the person's own "no", a refusal of the token exchange on the scope or the application (`invalid_scope`, `unauthorized_client`, `admin_policy_enforced`, `org_internal`), a `PERMISSION_DENIED` at the request whose reason is none of those of the next line |
-| `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit; and an oversight in the console, which the command names with the step of `README.md` to redo: API not enabled (`SERVICE_DISABLED`), scope missing from the token (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`), `invalid_client`, `redirect_uri_mismatch`; a passing failure said at consent (`server_error`, `temporarily_unavailable`) |
+| `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit; and an oversight in the console, for which the command says what to redo: API not enabled (`SERVICE_DISABLED`), `invalid_client`, `redirect_uri_mismatch` (the step of `README.md`), scope missing from the token (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`: run again and tick the history box); a passing failure said at consent (`server_error`, `temporarily_unavailable`) |
 
 `access_denied` is undecided, because Google returns the same code whether the person declines or the application is blocked: the command asks which, and says to run it again.
 Google's words (`error`, `error_description`, `message`, `status`) are printed as received, control characters removed, 500 characters at most,
@@ -442,7 +443,7 @@ Binds: AD-12, AD-14, B-18. Prevents: a view leaking through a field believed clo
 Rule: in memory only, from Google's storage (`https`, host `storage.googleapis.com`, no redirect followed; another host or a redirect: the archive is not received, the ending stays open by AD-essai-4, the host alone is named). Limits: 200 MiB received and 512 MiB expanded, over all the addresses of one export,
 counted while reading and never from the sizes the archive declares; 100,000 members at most in a ZIP. Shape recognised by content: ZIP (members stored or deflated), or JSON alone.
 A `.json` member that cannot be read ends the reading of its archive, said damaged. The name of the activity file is not documented and may be translated: every JSON member that is a list
-of objects bearing `time` is an activity file; the others are counted by extension only, their names never printed, and not opened beyond that test.
+holding at least one object bearing `time` is an activity file, all its elements counted as records; the others are counted by extension only, their names never printed, and not opened beyond that test.
 Printed: the count per extension (a closed list; otherwise "other" or "no extension"); per field name, how many records bear it (`subtitles` and `details` with their sub-fields); then one line per combination (values of the four closed fields, kind of address, label with its language) with its count, largest first; then the estimate, by AD-14's rule (`watch` or `shorts` address, no `details`), the rule being written beside it,
 and the oldest date among those. Records without a readable `time` are counted.
 A "closed" field is only believed so within limits. A value is replaced by "unexpected value" if it is longer than 60 characters, holds an address (with or without a scheme: a dotted name ending like a domain, an IP, a query string), or never appears apart from the record's own text: for every record bearing it,
@@ -453,8 +454,8 @@ the longest first. What is printed is the list's text, never the title's.
 
 ### AD-essai-6 — The fake Google of the suite
 Binds: the stub of the `youtube` section; all its tranches. Prevents: one fake per tranche.
-Rule: `tests/google_simule.py`, one object with its own clock: consent (accepted, refused, without the box, blocked), token, `initiate`, state, retry, storage. It answers through `httpx.MockTransport`; the command is run whole, its transport, its clock, its wait and the opening of the browser being the only things replaced,
-through module-level hooks as elsewhere in the package. No option nor variable of the command points it at another Google. Archives are built by `tests/archives_youtube.py`, from invented records, in French and in English.
+Rule: `tests/google_simule.py`, one object with its own clock: consent (accepted, refused, without the box, blocked), token, `initiate`, state, retry, storage. It answers through `httpx.MockTransport`; the command is run whole, its transport, its clock, its wait and the opening of the browser being what the fake replaces,
+through module-level hooks as elsewhere in the package (a test may also lower a limit or force an unexpected failure). No option nor variable of the command points it at another Google. Archives are built by `tests/archives_youtube.py`, from invented records, in French and in English.
 
 ### Interfaces of `youtube`
 
@@ -479,7 +480,7 @@ Export demandé à 10:35, numéro 1f0c…e2. Si la commande est coupée : python
 11:05  prêt
 
 ACCÈS OUVERT
-Délai : 30 min (à 5 min près). Format : ZIP, 2,1 Mio ; 1 json, 3 jpg.
+Délai : 30 min (à 5 min près). Format : ZIP, 2,1 Mio ; 3 jpg, 1 json.
 Enregistrements : 48 213, dont 0 sans date lisible.
 Champs : header 48 213 ; title 48 213 ; titleUrl 47 002 ; subtitles 44 870 (name, url) ; time 48 213 ; details 912 (name) …
 Champs inconnus : aucun

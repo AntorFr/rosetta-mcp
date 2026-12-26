@@ -2,7 +2,7 @@
 
 ## Dernière feature assemblée : `rosetta-youtube-essai` (epic `rosetta-youtube`)
 - Commande d'essai `scripts/essai_youtube.py` (hors image) : Google ouvre-t-il l'export de l'historique YouTube ? Trois fins, mode d'emploi et console Google dans README (« YouTube: the history trial »), décisions dans ARCHITECTURE.md › AD-essai-1 à 6. Prouvée contre `tests/google_simule.py` seulement, jamais contre Google.
-- Reste : le passage réel avec le compte de l'opérateur (P-7), dont le verdict s'écrit dans ARCHITECTURE.md (AD-11, AD-12, AD-14) avant de concevoir l'historique ; les playlists n'attendent pas. L'addon `youtube` n'existe pas encore.
+- Reste : le passage réel avec le compte de l'opérateur (P-7), dont le dernier bloc se colle dans la discussion de l'epic `rosetta-youtube` (magasin de la chaîne) ; le verdict s'écrit ensuite dans ARCHITECTURE.md (AD-11, AD-12, AD-14), avant de concevoir l'historique ; les playlists n'attendent pas. L'addon `youtube` n'existe pas encore.
 
 ## Avant : `rosetta-dependances`
 - Dépendances de production figées dans `requirements.lock` (`uv pip compile … --universal --generate-hashes`, l'image installe `--require-hashes` puis `--no-deps .`) ; `yt-dlp` figé comme le reste (R-3, option B, `accepted`) ; comment monter : README (Development). Addons portés sur mcp 2.x (`MCPServer`, options de transport données par `main._build_mounts`) ; `tests/surface.json` inchangé.
