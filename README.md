@@ -185,11 +185,12 @@ suite is declared in `.sdlc.yaml` and played alone by `scripts/suite-attestee.sh
 (fresh `.venv-suite`, same steps, any Python ≥ 3.12). The suite has no slow class, so the
 local level (the `local:` key of `.sdlc.yaml`) is that same script. To replay named tests only, without lint or
 coverage: `scripts/rejouer.sh tests.test_hub.test_addons_allowlist` (JUnit names, bare or
-prefixed by the classname; exits 2 on an unknown name; reuses `.venv-suite`, creates it if
-missing; writes `resultats.xml` with those tests only). By hand, the equivalent:
+prefixed by the classname; exits 2 on an unknown name; reuses `.venv-suite`, brought back to
+`requirements.lock`, creates it if missing; writes `resultats.xml` with those tests only). By hand, the equivalent:
 
 ```bash
 python3 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements.lock   # first: the versions the image ships
 .venv/bin/pip install -e .[dev]
 .venv/bin/ruff check .                                # lint
 .venv/bin/pytest --cov --cov-report=term-missing      # tests + coverage
@@ -203,7 +204,7 @@ Once started with auth off, an addon answers MCP over POST on its slash-terminat
 
 Production dependencies (direct and transitive) are frozen in `requirements.lock`: `==` and hashes,
 all platforms; the image installs from it alone (`pip install --require-hashes -r requirements.lock`,
-then `--no-deps .`). `pyproject.toml` keeps floors. `yt-dlp` is frozen like the rest (R-3) and bumped on
+then `--no-deps .`), and the suite plays on the same versions. `pyproject.toml` keeps floors. `yt-dlp` is frozen like the rest (R-3) and bumped on
 purpose when `verbatim` stops answering. To bump, with [uv](https://docs.astral.sh/uv/) installed
 outside the repository (`python3 -m venv /tmp/outils && /tmp/outils/bin/pip install uv`, then call `/tmp/outils/bin/uv`):
 
