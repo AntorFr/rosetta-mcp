@@ -43,6 +43,7 @@ class TestC:
 def projet(tmp_path):
     (tmp_path / "scripts").mkdir()
     shutil.copy(SCRIPT, tmp_path / "scripts" / "rejouer.sh")
+    shutil.copy(ROOT / "requirements.lock", tmp_path)
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_sample.py").write_text(SAMPLE)
     (tmp_path / ".venv-suite").symlink_to(VENV)
