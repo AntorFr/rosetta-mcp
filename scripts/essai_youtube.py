@@ -85,12 +85,13 @@ class Trial:
         self.resumed = job is not None
         self.step = "lecture du fichier client"
         self.hidden: list[str] = []  # secrets, blanked out of anything Google says
+        self.grant: export.Grant | None = None  # its tokens too, the renewed ones included
 
     # --- what Google says ----------------------------------------------------
 
     def clean(self, text: str) -> str:
         """Google's words as received: no control characters, no secret, 500 characters at most."""
-        for value in self.hidden:
+        for value in self.hidden + (self.grant.issued if self.grant else []):
             if value:
                 text = text.replace(value, "[masqué]")
         text = "".join(" " if unicodedata.category(c).startswith("C") or c in "\u2028\u2029" else c for c in text)
@@ -99,11 +100,6 @@ class Trial:
     def words(self, error: export.GoogleError) -> str:
         said = " — ".join(part for part in (error.code, error.message) if part)
         return f"Mots de Google : {self.clean(said)}"
-
-    def hold(self, grant: export.Grant) -> None:
-        for value in (grant.access_token, grant.refresh_token):
-            if value and value not in self.hidden:
-                self.hidden.append(value)
 
     def resume_command(self) -> str:
         return f"python scripts/essai_youtube.py --client {shlex.quote(self.client_path)} --export {self.job}"
@@ -193,7 +189,7 @@ class Trial:
                 if error.code in _REFUSALS:
                     raise Verdict(REFUSED, self.words(error)) from None
                 raise self.undecided_on(error) from None
-        self.hold(grant)
+        self.grant = grant
         if export.SCOPE not in grant.scopes:
             raise Verdict(UNDECIDED, "Accord incomplet : l'historique YouTube n'a pas été accordé.",
                           "Relancer la commande et cocher la case de l'historique YouTube.")
@@ -235,7 +231,7 @@ class Trial:
             raise Verdict(UNDECIDED, "Google a déjà un export demandé depuis moins de 24 h.", self.words(error),
                           f"Numéro de l'export précédent : {', '.join(numbers)}." if numbers else "", when, self.resume_line())
         oversight = error.code in _CONSOLE or error.reasons & _CONSOLE.keys()
-        if not oversight and (error.status == 403 or error.code == "PERMISSION_DENIED"):
+        if not oversight and error.code == "PERMISSION_DENIED":
             raise Verdict(REFUSED, self.words(error))
         raise self.undecided_on(error)
 
@@ -253,7 +249,6 @@ class Trial:
             first = False
             try:
                 answer = await export.archive_state(grant, self.job)
-                self.hold(grant)
                 now = export._now()
                 state = answer.get("state")
                 if state == "COMPLETE":

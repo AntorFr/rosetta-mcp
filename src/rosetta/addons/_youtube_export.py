@@ -132,6 +132,10 @@ class Grant:
     refresh_token: str | None = field(repr=False)
     expires_at: float
     scopes: frozenset[str]
+    issued: list[str] = field(default_factory=list, repr=False)  # every token received, to blank them out
+
+    def __post_init__(self) -> None:
+        self.issued += [value for value in (self.access_token, self.refresh_token) if value]
 
     async def token(self, *, renew: bool = False) -> str:
         """A live access token, renewed from the refresh token a minute before it ends."""
@@ -141,6 +145,7 @@ class Grant:
                 "client_id": self.client["client_id"], "client_secret": self.client["client_secret"],
             })
             self.access_token = str(data.get("access_token") or "")
+            self.issued.append(self.access_token)
             self.expires_at = _now() + _lifetime(data)
         return self.access_token
 
