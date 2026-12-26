@@ -51,7 +51,14 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   `Remote-User` header, both NFC-normalised so they match), the identity bridge
   (`bridge_learn`/`bridge_resolve`), `enrol_page` (the card shown by enrolment routes),
   `dig` (tolerant nested lookup), per-subject store `read_user`/`write_user` (atomic,
-  mode 600), signed OAuth `state` (`state_key`/`sign_state`/`verify_state`/`state_codec`).
+  mode 600), signed OAuth `state` (`state_key`/`sign_state`/`verify_state`/`state_codec`),
+  `google_client` (reading of a Google OAuth client file, used by `google` and by the trial).
+- `src/rosetta/addons/_youtube_export.py` — Google's side of a YouTube activity export (consent address,
+  tokens in memory, export job, reception of the archive); prints and writes nothing (AD-essai-1 to AD-essai-3).
+- `src/rosetta/addons/_youtube_archive.py` — bounded reading of the archives in memory and their summary
+  without content, `summarize(...).text()` (AD-essai-5).
+- `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (P-7),
+  its conversation and its three endings (AD-essai-4), over the two modules above.
 - The optional `background` of the contract (AD-10): a coroutine run by the hub beside the addon; only `youtube` has one.
 - Persistence: per-subject files, see `docs/donnees.md`. The hub itself keeps no state.
 
@@ -406,7 +413,8 @@ The grant is lost with the process and ends by itself after the 30 days chosen.
 Binds: AD-14, P-7. Prevents: a day lost to a cut, a short network failure or a slow archive.
 Rule: `portabilityArchive:initiate` for `myactivity.youtube` without a start; the job's number, the time of the request and the exact command that resumes it (`--export <number>`) are printed as soon as Google
 answers. The state is read every 5 minutes during the first hour, then every 15; each reading prints one line (time, time elapsed). A network failure or a 5xx is said in one line and the wait goes on;
-it never ends the command. `FAILED`: asked again at Google up to three times (AD-11's limit), each new number printed; then undecided.
+it never ends the command, at the request or while following. Two steps are bounded: the exchange of the code is tried 3 times, then undecided; the reception of a
+complete export's archive is tried every 5 minutes, 13 times in all (an hour), then the ending is open with the archive not read. `FAILED`: asked again at Google up to three times (AD-11's limit), each new number printed; then undecided.
 Google already has an export of less than 24 hours (429 `RESOURCE_EXHAUSTED` or `FAILED_PRECONDITION`, its documentation says both): the command prints the previous number and the time after which a new one may be asked,
 both taken from the error's details (`previous_job_ids`, `timestamp_after_24hrs`), and the command that resumes. Details absent: 24 hours from now at the latest.
 Resumed with `--export`: nothing is requested; if Google refuses that number to the new grant, the command says so in Google's words and gives the time for a new request, 24 hours from now at the latest (the first run printed the exact one).
@@ -419,23 +427,25 @@ Rule: three endings, in the last block printed, and as exit code.
 | Ending | Code | When |
 |---|---|---|
 | `ACCÈS OUVERT` | 0 | the export is complete, **even if the archive cannot be received or read**: the reason is then said (HTML, too large, unknown, storage host unexpected or redirecting, addresses expired), with the size when known |
-| `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope: an `error` in the consent's answer other than the person's own "no", a refusal of the token exchange on the scope or the application (`invalid_scope`, `unauthorized_client`…), a `PERMISSION_DENIED` at the request whose reason is none of those of the next line |
-| `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit; and an oversight in the console, which the command names with the step of `README.md` to redo: API not enabled (`SERVICE_DISABLED`), scope missing from the token (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`), `invalid_client`, `redirect_uri_mismatch` |
+| `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope: an `error` in the consent's answer other than the person's own "no", a refusal of the token exchange on the scope or the application (`invalid_scope`, `unauthorized_client`, `admin_policy_enforced`, `org_internal`), a `PERMISSION_DENIED` at the request whose reason is none of those of the next line |
+| `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit; and an oversight in the console, which the command names with the step of `README.md` to redo: API not enabled (`SERVICE_DISABLED`), scope missing from the token (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`), `invalid_client`, `redirect_uri_mismatch`; a passing failure said at consent (`server_error`, `temporarily_unavailable`) |
 
 `access_denied` is undecided, because Google returns the same code whether the person declines or the application is blocked: the command asks which, and says to run it again.
-Google's words (`error`, `error_description`, `message`, `status`) are printed as received, control characters removed, 500 characters at most.
+Google's words (`error`, `error_description`, `message`, `status`) are printed as received, control characters removed, 500 characters at most,
+except that the client secret, the code, its verifier and every token received (renewed ones included) are masked, as are YouTube and storage addresses.
 Any unexpected failure prints its kind and the step, never the exception's text nor a trace: they may hold a signed address or a code.
 Output is in French, for the operator, like the messages of the addons; its last block is made to be copied as it is into the discussion.
 
 ### AD-essai-5 — Reading the archive without showing it
 Binds: AD-12, AD-14, B-18. Prevents: a view leaking through a field believed closed, and a booby-trapped or huge archive.
 Rule: in memory only, from Google's storage (`https`, host `storage.googleapis.com`, no redirect followed; another host or a redirect: the archive is not received, the ending stays open by AD-essai-4, the host alone is named). Limits: 200 MiB received and 512 MiB expanded, over all the addresses of one export,
-counted while reading and never from the sizes the archive declares. Shape recognised by content: ZIP, or JSON alone. The name of the activity file is not documented and may be translated: every JSON member that is a list
+counted while reading and never from the sizes the archive declares; 100,000 members at most in a ZIP. Shape recognised by content: ZIP (members stored or deflated), or JSON alone.
+A `.json` member that cannot be read ends the reading of its archive, said damaged. The name of the activity file is not documented and may be translated: every JSON member that is a list
 of objects bearing `time` is an activity file; the others are counted by extension only, their names never printed, and not opened beyond that test.
-Printed: the count per extension; per field name, how many records bear it (`subtitles` and `details` with their sub-fields); then one line per combination (values of the four closed fields, kind of address, label with its language) with its count, largest first; then the estimate, by AD-14's rule (`watch` or `shorts` address, no `details`), the rule being written beside it,
+Printed: the count per extension (a closed list; otherwise "other" or "no extension"); per field name, how many records bear it (`subtitles` and `details` with their sub-fields); then one line per combination (values of the four closed fields, kind of address, label with its language) with its count, largest first; then the estimate, by AD-14's rule (`watch` or `shorts` address, no `details`), the rule being written beside it,
 and the oldest date among those. Records without a readable `time` are counted.
-A "closed" field is only believed so within limits. A value is replaced by "unexpected value" if it is longer than 60 characters, holds an address, or never appears apart from the record's own text: for every record bearing it,
-it is found in the title, the `description` or the name of a `subtitles`, or it contains one of them (the title being taken without its label; case and spaces ignored). So `YouTube` stays shown although some titles hold the word, and the name of a video or a channel does not. A field with more than 30 distinct values shows their number and none of them.
+A "closed" field is only believed so within limits. A value is replaced by "unexpected value" if it is longer than 60 characters, holds an address (with or without a scheme: a dotted name ending like a domain, an IP, a query string), or never appears apart from the record's own text: for every record bearing it,
+it is found in the title, the `description` or the name of a `subtitles`, or it contains one of them (the title being taken without its label; case, spaces and the shape of an apostrophe ignored). So `YouTube` stays shown although some titles hold the word, and the name of a video or a channel does not. A field with more than 30 distinct values shows their number and none of them.
 A field name not in Google's schema is shown under "unknown fields" if it is made of 40 letters, digits, `_` or `-` at most, otherwise only counted.
 Labels: a closed list in the code, French and English, each with its kind (watched, liked, disliked, searched, subscribed, listened, visited, commented, voted, shared, played, saved) and its language; compared at the head of the title after normalising Unicode and non-breaking spaces, ignoring case, on a whole word,
 the longest first. What is printed is the list's text, never the title's.
@@ -464,7 +474,7 @@ Trial command (P-7): `python scripts/essai_youtube.py --client <downloaded clien
 
 ```
 Export demandé à 10:35, numéro 1f0c…e2. Si la commande est coupée : python scripts/essai_youtube.py --client … --export 1f0c…e2
-10:40  en cours depuis 5 min
+10:40  en cours depuis 5 min (depuis la demande)
 11:05  prêt
 
 ACCÈS OUVERT
