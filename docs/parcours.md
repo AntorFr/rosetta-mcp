@@ -171,7 +171,7 @@ Needs: B-14.
 2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
 3. He reads `/health`: `youtube` is `ok`; he then follows P-6.
 
-The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment").
+The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment, security and stub of `youtube`").
 These gestures are files, not screens. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
 
 ### P-9 — Tidy the playlists (the holder, on a Sunday, through the agent)

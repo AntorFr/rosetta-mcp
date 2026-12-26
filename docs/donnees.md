@@ -1,7 +1,7 @@
 # Rosetta — data
 
 Rosetta has no shared database. Its state is a set of **per-subject files** written by the
-user-data addons, under a volume; the watch history of `youtube` is one small SQLite file per
+user-data addons, under a volume; the watch history of `youtube`, not built yet, is to be one small SQLite file per
 subject (last section). Everything below, that section excepted, is
 read from the code (`src/rosetta/addons/_common.py` and the four addons); a field the
 code does not write is not listed.

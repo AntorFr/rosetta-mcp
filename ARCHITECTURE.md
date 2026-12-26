@@ -280,7 +280,7 @@ Target repositories, in merge order:
 | Rank | Repository | State | Carries |
 |---|---|---|---|
 | 1 | `AntorFr/rosetta-mcp` | existing | the addon, the background hook of the hub, the trial command, the docs |
-| 2 | `AntorFr/k8s-home-lab` | existing | browser routes behind the SSO; gateway door and its policy (the image tag follows by itself, see "Deployment") |
+| 2 | `AntorFr/k8s-home-lab` | existing | browser routes behind the SSO; gateway door and its policy (the image tag follows by itself, see "Deployment, security and stub of `youtube`") |
 
 ```
 agent ──JWT──► gateway ──► hub /youtube/ ──► youtube addon ──► YouTube Data API   (playlists, search)
@@ -392,8 +392,9 @@ bridge file is the addon's own.
 
 ### AD-essai-1 — Where the trial's code lives
 Binds: AD-9, AD-14, `scripts/`, `src/rosetta/addons/`. Prevents: a trial thrown away, then its reading of the archive written a second time for the history.
-Rule: the command is `scripts/essai_youtube.py`: it holds the conversation with the operator and nothing else, and is not in the image. What the next
-tranches reuse is in the package: `_youtube_export.py` (consent address, code and token exchange, export requested, followed, retried, archive downloaded)
+Rule: the command is `scripts/essai_youtube.py`, not in the image: it holds what is the trial's own, the conversation with the operator, the local return of the consent,
+the waiting loop with its retries and limits, and the reading of Google's errors into a verdict. What the next
+tranches reuse is in the package: `_youtube_export.py` (consent address, code and token exchange, and one call each to request an export, read its state, retry it and download its archive)
 and `_youtube_archive.py` (bounded reading of the archive, counts without content), both with the `_` prefix that the discovery ignores. The reading of a Google
 client file moves from `google.py` to `_common.py`, taking the path as argument; `google` calls it and its messages do not change (AD-5).
 No environment variable, no route, no addon, no dependency is added: `tests/surface.json` does not move.

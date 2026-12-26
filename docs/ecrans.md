@@ -4,7 +4,7 @@ Rosetta has **no application interface**: it is an HTTP service speaking MCP, pl
 machine endpoints (`/health`, `/`, `/.well-known/oauth-protected-resource`). The only thing a
 person sees is the **result page of a grant**, in the browser, served by the user-data addons.
 The quality epic added none: the human gestures of its journeys are a file edit, a command or a pull request.
-The gestures of the YouTube journeys are requests to an agent, except the one below (`docs/parcours.md`).
+The gestures of the YouTube journeys are requests to an agent, except the one below (`docs/parcours.md`). That one, E-1, is not built yet: there is no `youtube` addon.
 
 ## Format
 
