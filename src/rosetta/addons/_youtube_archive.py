@@ -36,7 +36,15 @@ NOT_SHOWN = "valeur non montrée"
 # Typographic forms NFKC leaves apart: a name must be found again whichever one it is written with.
 _APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
 _PLAIN_NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
-_ADDRESS = re.compile(r"://|www\.|@|\b[\w-]+\.(?:com|fr|be|ch|ca|net|org|io|tv|uk|de|me|ly|gg)\b", re.IGNORECASE)
+# With or without a scheme: any dotted name ending like a domain (whatever its extension), an IP, a query string.
+_ADDRESS = re.compile(
+    r"://|www\.|@"
+    r"|[\w-]\.(?:[^\W\d_]{2,}|xn--[a-z0-9-]+)"
+    r"|(?:\d{1,3}\.){3}\d{1,3}"
+    r"|\[[0-9a-f]*:[0-9a-f:.]*\]"
+    r"|\?[\w-]+=",
+    re.IGNORECASE,
+)
 
 # Extensions come from file names, which are never shown: only these are named.
 _EXTENSIONS = frozenset({"json", "html", "htm", "csv", "txt", "xml", "pdf", "zip", "jpg", "jpeg", "png", "gif", "webp",
