@@ -44,4 +44,22 @@ Mock-up: `docs/maquettes/accord-youtube.html`. The page shows no video title and
 | return started by another person | Accès refusé | Ce retour n'appartient pas à la personne connectée. |
 | addon not provisioned | Configuration absente | Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire. |
 
+How each state is reached, and what identifies it. "Half" is the one whose consent was being given; « Recommencer » leads to that half's address.
+
+| State | Name in the stub | Glyph | Reached when | HTTP |
+|---|---|---|---|---|
+| playlists granted | `playlists` | 🎞️ | Google gave the grant and the box is ticked | 200 |
+| history granted | `historique` | 🗓️ | same, for the history, with a duration | 200 |
+| duration "once" chosen | `duree` | ⏳ | history only: Google gave no lasting grant | 400 |
+| refused or box left unticked | `refus` | ✋ | the person declined, or accepted without the box | 400 |
+| link expired or already used | `expire` | ⏳ | the return bears a ticket that is absent, altered, over ten minutes old, already presented, or of the other half | 400 |
+| Google fails | `erreur` | 🛑 | Google returns another error, does not answer, or gives an incomplete grant | 502 |
+| return started by another person | `autre` | 🚪 | the person signed in is not the one who started | 403 |
+| addon not provisioned | `absente` | 🧩 | the client file is absent or unreadable, at the start or on return | 500 |
+
+Whatever the state other than the first two, a grant given earlier is left as it was. Variant of « Accès refusé », when the starting address is opened with nobody signed in (403, stub name `sans-sso`):
+« Cette page passe par le SSO de la maison — pas par la porte de service. », the sentence `google` already uses.
+The stub hub of `tests/` opens each one at `/bouchon/etats/<name>` (dates and codes invented). Slice `rosetta-youtube-playlists` builds the page and all its states; the
+two that only the history provokes are met for real with `rosetta-youtube-historique`.
+
 Empty, loading and offline: not applicable — the page is a single answer of the server; before it, the browser shows Google's.

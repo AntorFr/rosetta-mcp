@@ -148,6 +148,9 @@ Needs: B-14, B-15, B-17.
 3. He lands on the result page (**E-1**), which says which half is open, and until when for the history.
 4. Within 14 days of the end, the agent's history answers carry the date and the address; he does steps 1 to 3 again.
 
+For the playlists there is no duration to choose: he picks the Google account, and the channel if he has several, whose playlists he wants. The grant lasts until he withdraws it at Google;
+the next request to the agent then returns the address again.
+
 **Failure**: he picks "once" instead of a duration, or refuses → E-1 says what to do again, and a grant given earlier is left as it was.
 
 ### P-7 — The trial (the operator, at his desk, before the history half is built)
@@ -174,7 +177,10 @@ Needs: B-10, B-11, B-12, B-13.
 2. "Make a list *Cuisine* and move the three recipes there." The **agent** creates it, adds the three, then removes them from the first.
 3. "Find that sourdough video by the baker from Nantes and add it." The **agent** searches YouTube, proposes, and adds the one he picks.
 
-**Failure**: the daily allowance Google gives the application is spent → the answer says so and when it comes back; what was already moved stays, and is named.
+**Failures**: the daily allowance Google gives the application is spent → the answer says so and at what hour it comes back; what was already moved stays, and the agent names it from the answers it had. The searches have their own allowance: when it is spent, the lists still work.
+"Put it in *À regarder plus tard*" → the answer says that YouTube closes this list to applications; the agent offers another one.
+The recipe is twice in *À trier* → nothing is removed, the answer gives both entries with their place; he says which one.
+His Google account has no YouTube channel → the answer says to open one on youtube.com; giving the grant again would change nothing.
 
 Every gesture of the holder goes through the agent, except the grant (E-1): there is no page to
 browse playlists or history; YouTube already has one.

@@ -123,7 +123,10 @@ Invariants:
 | `client_secret.json` | provisioned by the operator, same format as Google's |
 | `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); `expires_at` is the end given by Google; written atomically |
 | `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included |
-| `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google |
+| `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google; the tickets of each half are signed with a key derived from `state.key` and the name of the half (AD-playlists-1) |
+
+In `grants.playlists`: `refresh_token` string, `scopes` list of strings as Google granted them, `enrolled_at` epoch seconds; no end date, Google gives none. Giving one half
+again rewrites that half only. A grant Google no longer honours stays in the file until it is replaced. Playlists, entries, videos and search results are never written.
 
 ### `history/<safe>.db`
 

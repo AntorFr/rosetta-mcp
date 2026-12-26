@@ -415,6 +415,72 @@ Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the S
   a withdrawn video, a like, an ad, an export that fails, a grant about to end and an ended one. Being in `tests/`, it is
   not in the image and cannot be turned on in production. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
 
+### Decisions of the `rosetta-youtube-playlists` slice
+
+#### AD-playlists-1 — One consent code for both halves, one ticket per half
+Binds: AD-8, AD-9, the browser routes, `_common.py`. Prevents: a second copy of Google's consent, and a ticket of one half opening the other.
+Rule: the addon is `src/rosetta/addons/youtube.py`, `identity = "user"`, no `required_env` (like `google`: without its client file it is mounted and answers
+"non provisionné"). The consent address, the exchange of a code and the renewal of a token come from what the trial put in the package (AD-essai-1), with the scope and the
+return address as arguments; nothing of it is copied. The enrolment asks the single scope `https://www.googleapis.com/auth/youtube`, `access_type=offline`, `prompt=consent`.
+The `state` keeps the common format; its signing key is derived from `state.key` and the name of the half (`HMAC(state.key, half)`), by an optional argument of
+`state_codec` whose absence leaves `google` and `withings` byte for byte as they are. So a ticket of one half is an invalid ticket for the other, with no new field.
+The return is examined in this order: the ticket, the person (`retour_d_un_autre`), its single use, the client file, Google's `error`, the exchange, the scopes granted. The record is written only
+after the last one, by `write_user`, on the file read again at that instant and with no wait between reading and writing: the other half's grant is kept.
+Rejected: a field "half" in the ticket (a new format for all the addons).
+
+#### AD-playlists-2 — A grant withdrawn is noticed at the next call
+Binds: B-14. Prevents: an hour of opaque errors after a withdrawal, and a holder sent to consent again for something consent does not cure.
+Rule: every tool goes through one function that checks, in order: the client file, the caller's identity (AD-17), the grant, the access token. The access token is kept in memory per holder until one minute before
+its end, and forgotten when a new grant is written. A 401 `authError` or `expired` from YouTube forgets it and the call is played once more with a renewed one. No grant, `invalid_grant` at the renewal, a second such 401, or
+`insufficientPermissions`: the answer gives the address `<ROSETTA_EXTERNAL_URL>/youtube/enroll` and says to choose the account whose playlists are wanted, then to accept. Nothing is
+erased from the store: the new grant replaces the old one.
+Not cured by consent, therefore said as they are, without that address: `youtubeSignupRequired` and `channelNotFound` on the holder's own lists (this Google account has no YouTube channel yet: open one on
+youtube.com), `accessNotConfigured` or `SERVICE_DISABLED` ("non provisionné": the API is not enabled in the Google project, an operator's gesture described in `README.md`), an account closed or suspended.
+
+#### AD-playlists-3 — E-1 is a table of states, and the stub hub opens each one
+Binds: E-1, the stub. Prevents: a page state nobody can look at, and a test door in the image.
+Rule: the states of E-1 (glyph, title, text, HTTP status, link or not) are one table in `youtube.py`, rendered by `enrol_page`; the two states only the history provokes are in it from now on, and
+the next slice calls them. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most, otherwise `HTTP <status>`.
+`tests/hub_youtube_bouchon.py <port>` starts the real hub, its token check included, with the fake Google (AD-essai-6) behind the addon, and adds outside the hub's code:
+`/bouchon`, a page listing everything below; `/bouchon/etats/<name>`, each state of E-1 rendered by the addon's own function, `<name>` being given in `docs/ecrans.md`; a local consent page (accept, decline, fail) to which the
+enrolment redirects; two invented holders, chosen for the browser at `/bouchon/qui/<name>` (which sets the `Remote-User` the SSO would set), and for each a token, plus a token bearing only
+the opaque subject and a machine token; the switches of the fake (grant withdrawn, daily allowance spent, search allowance spent, client file absent). All of it is in `tests/`, hence not in the image.
+Rejected: a parameter of the real routes that shows a state (reachable in production).
+
+#### AD-playlists-4 — What the tools accept and return
+Binds: B-10 to B-13, AD-16. Prevents: a tool guessing which playlist was meant, and a list cut in silence.
+Rule: a playlist is designated by its identifier or by an address bearing `list=`; never by its title: the agent finds the identifier with `playlist_list`. A video, by its 11-character identifier or by a `watch`, `shorts`, `live`, `embed` address of
+`youtube.com` (`www.`, `m.`, `music.` included) or a `youtu.be` one; anything else is refused before any call. Results have English keys, like the sibling addons.
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `playlist_list` | `page=""` | `playlists`: `id`, `title`, `visibility` (`private`, `unlisted`, `public`), `count`; `total`; `next_page` |
+| `playlist_items` | `playlist`, `page=""` | `items` in the playlist's order: `entry`, `position` (from 1), `url`, `title`, `channel`; `total`; `next_page` |
+| `playlist_create` | `title`, `description=""`, `visibility="private"` | `id`, `title`, `visibility`, `count` 0 |
+| `playlist_add` | `playlist`, `video` | `status` `ajoutée` or `déjà présente`; `entry`, `url`, `title` |
+| `playlist_remove` | `playlist`, then `entry=""` or `video=""`, one and only one | `status` `retirée` or `absente`; `entry`, `url`, `title` |
+| `video_search` | `words` | `videos`, 10 at most: `url`, `title`, `channel`, `published` |
+
+Pages are of 50; `next_page` is null on the last one, and otherwise the value to give back as `page`; the description of the tool says so. `url` is always `https://www.youtube.com/watch?v=<id>`, the form `verbatim` accepts.
+A withdrawn or private video stays in the list, with the title YouTube gives it and `channel` null: its entry can still be removed. Titles of `video_search`, which YouTube returns with HTML entities, are decoded.
+`video_search` has no next page: its description says to make the words more precise. An empty title or an unknown visibility is refused before any call.
+
+#### AD-playlists-5 — Writes: look first, never replayed alone
+Binds: B-12, AD-16. Prevents: a double after a cut, a wrong copy removed.
+Rule: `playlist_add` asks for the entries of that video in that playlist, and inserts only if there is none; YouTube's own `videoAlreadyInPlaylist` is also "déjà présente". `playlist_remove` by video asks for the same entries: none, `absente`; one,
+removed; several, refused with their `entry` and `position`. By entry, it reads the entry first and refuses if it is not of the playlist given. An entry gone in between is `absente`, not an error. The writes of one holder pass one at a time within the hub.
+Rule: no write is replayed by the addon after a network failure or a 5xx (the renewal of AD-playlists-2 excepted: a 401 has written nothing). The answer then says it may have been done, and what to do: for an addition or a removal, call again, it is harmless;
+for a creation, look at `playlist_list` first, because calling again could make a second playlist.
+A playlist YouTube does not know, or that belongs to somebody else, is said in those words, without Google's jargon.
+
+#### AD-playlists-6 — "Watch later" and the spent allowance are answers, not failures
+Binds: B-12, AD-16. Prevents: an empty list taken for an empty "Watch later", and an agent insisting until midnight.
+Rule: `WL`, `HL`, and the names "À regarder plus tard" and "Watch later" (ignoring case and accents) given as a playlist to any tool are refused before any call: YouTube closes this list to applications, it is only changed in YouTube
+(asked for `WL`, the API would return an empty list, without an error). The description of `playlist_list` says that this list is not in it.
+A daily allowance is spent when YouTube answers `quotaExceeded` or `dailyLimitExceeded`, or a 429 whose quota limit is per day. The answer names which one (the searches, or everything else; the other goes on working), its return as a local hour
+in `TZ`, and the same instant in `retry_at` (ISO 8601): the next midnight of `America/Los_Angeles`. A 403 or 429 for too many calls at once is not that: it says to try again in a minute.
+Logs carry the tool, the HTTP status and Google's reason; never a title, a channel, a video, words searched, a token nor a holder's file name (B-18).
+
 ### Deferred for `youtube`
 
 - Upgrade of the history schema: with its first change.
