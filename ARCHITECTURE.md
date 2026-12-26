@@ -294,13 +294,15 @@ playlists), `dataportability.myactivity.youtube`.
 Rejected: extending the `google` addon (its holders would all have to consent again, and its scopes cannot be
 mixed); two addons (two doors and two names for one subject).
 
-### AD-9 — The addon has its own OAuth client, from a Google project apart
-Binds: P-7, P-8. Prevents: a refusal or suspension by Google of the history access from reaching Gmail and Calendar.
+### AD-9 — The addon reads its own client file, from the existing Google project
+Binds: P-7, P-8. Prevents: a change of Google project requiring a change of code.
 Rule: the client is read from `client_secret.json` in the addon's own directory, never from the `google` store; it is
-never in the environment, the image or the repository.
-**[À TRANCHER]** Whether the operator creates a separate Google project (recommended, for the reason above; one more
-project to create and keep) or puts there the client of the existing one. The code is the same in both cases. Reversed if
-the existing project already carries the publication status the trial needs and the operator accepts the shared risk.
+never in the environment, the image or the repository. The OAuth client belongs to the Google project that already serves the
+`google` addon (operator's decision, 2026-12-26). A project apart is created only if a problem appears: Google refuses the history
+scope to this project, or puts its other accesses at risk. Moving then means replacing the file and giving both grants again.
+Known cost: the project's publication status, its Google review and a suspension are shared with Gmail and Calendar, and a holder who
+removes the application's access in their Google account removes it for the three addon uses at once.
+Rejected: a project apart from the start (one more project to create and keep, for a risk not yet seen).
 
 ### AD-10 — The daily export is driven by the hub itself
 Binds: B-15, `main.py`, the `youtube` addon. Prevents: a collection that only happens when somebody asks, and an
@@ -318,14 +320,14 @@ Binds: B-15, B-16. Prevents: a gap or a double at the seam of two exports.
 Rule: the first export has no start; each later one starts one day before the end (`exportTime`) of the last complete one. The
 uniqueness is the store's (`docs/donnees.md`). Views and the end of the export are recorded in one transaction. A failed job is retried at
 Google up to three times (its limit), then left as failed and a new one is asked the next day from the same start.
-**[À VÉRIFIER]** By the trial (AD-14): an export without a start brings the whole past; the archive offers JSON.
+Assumed until the trial says so (AD-14): an export without a start brings the whole past; the archive offers JSON. Its verdict is written here before the history is designed.
 
 ### AD-12 — Only watched videos are kept
-Binds: B-15, B-18. Prevents: a tranche storing searches, likes or ads because they are in the same archive.
+Binds: B-15, B-18. Prevents: a tranche storing searches, subscriptions, likes or ads because they are in the same archive.
 Rule: what is not recognised as the viewing of a video is dropped at reading and counted; the recognition does not
 depend on the language of the account alone. The archive is untrusted input: read from memory or a private temporary file removed
 afterwards, bounded in size compressed and expanded, only the activity file opened, never extracted by name to disk.
-**[À VÉRIFIER]** By the trial (AD-14): which fields tell a view from a like, an ad or a YouTube Music listening, and whether labels
+Given by the trial (AD-14), and written here before the history is designed: which fields tell a view from a like, an ad or a YouTube Music listening, and whether labels
 are translated. Google's schema gives the field names (`title`, `titleUrl`, `subtitles`, `time`, `products`,
 `details`, `activityControls`), not that.
 
@@ -344,15 +346,15 @@ token nor archive. Fixtures of the suite are invented, on the observed shape.
 Facts read in Google's documentation on 2026-12-26, not tried: `myactivity.youtube` is a *restricted* scope and accepts a
 start time; one export per 24 hours; grant of 30 or 180 days; 7 days only while the application is in *Testing*, hence
 "in production"; archive addresses valid 6 hours, data 14 days.
-**[À VÉRIFIER]** By the trial: that an unverified application "in production" with fewer than 100 users may obtain this restricted scope.
+What only the trial can say: whether an unverified application "in production" with fewer than 100 users may obtain this restricted scope.
 Google's general help page exempts such applications; the Data Portability pages do not mention the exemption.
 
-### AD-15 — If Google refuses the history access
-Binds: B-15, B-19.
-**[À TRANCHER]** The fallback. Recommendation: decide nothing now; if the trial succeeds, build no import (the first
-export brings the past). If it fails, the operator chooses between a manual import of a Google Takeout file, which
-holds the same activity records and would fill the same store, and closing the epic with the playlists alone.
-Reversed if the trial shows that the first export does not reach far enough back: the import then has a use of its own.
+### AD-15 — If Google refuses the history access, the operator decides then
+Binds: B-15, B-19. Prevents: building an import nobody may need.
+Rule: no import of a Google Takeout file is built, nor prepared, in this epic (operator's decision, 2026-12-26). If the trial succeeds, the first
+export brings the past. If it fails, the history tranches stop and the operator chooses between that import, which
+would fill the same store, and closing the epic with the playlists alone. If the first export does not reach far enough back, the
+same question goes to him.
 
 ### AD-16 — Playlist writes are narrow and repeatable
 Binds: B-10 to B-13. Prevents: doubles after a retry, and a removal of the wrong copy.
@@ -370,7 +372,7 @@ bridge file is the addon's own.
 
 ### Interfaces of `youtube`
 
-Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`.
+Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`, `from` and `to` both included.
 
 | Tool | Takes | Returns |
 |---|---|---|
@@ -380,7 +382,7 @@ Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling
 | `playlist_add` | playlist, video | the entry, or "already there" |
 | `playlist_remove` | playlist, entry or video | what was removed |
 | `video_search` | words | videos: address, title, channel, date |
-| `history_search` | words?, from?, to?, limit? (at least words or a date) | views, newest first; whether more match; how far history is known; grant (AD-13) |
+| `history_search` | words?, from? (start date), to? (end date), limit? (at least words or one date) | views, newest first; whether more match; how far history is known; grant (AD-13) |
 | `history_status` | — | how far history is known, number of views, oldest one, export under way, grant (AD-13) |
 
 Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the SSO of the ingress. No other route.

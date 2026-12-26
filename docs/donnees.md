@@ -165,11 +165,11 @@ Invariants:
 
 ### Keeping and losing
 
-**[À TRANCHER]** How long views are kept, and how they are erased. Recommendation: no time limit (finding an old video
-is the purpose), and erasure on request by the operator, who, with the hub stopped, removes the holder's history grant from `users/<safe>.json` and their `history` file with
-its `-wal` and `-shm` (the grant left in place would refill the file at the next export), then starts the hub again; no erasing tool. A history grant given again later brings back what Google still holds. Consequence to
-know: a view erased at Google after an export stays in Rosetta. Reversed if a family member other than the operator
-uses the history, or if the operator wants what he erases at Google to disappear here: then a limit or an erasing tool.
+Every view is kept, with no time limit (operator's decision, 2026-12-26: finding an old video is the purpose). Consequence he
+knows: a view erased at Google after an export stays in Rosetta, and removing it takes the operator's hand; there is no erasing tool.
+To erase a holder's history, the operator, with the hub stopped, removes the holder's history grant from `users/<safe>.json` and their
+`history` file with its `-wal` and `-shm` (the grant left in place would refill the file at the next export), then starts the hub again.
+A history grant given again later brings back what Google still holds. Rejected: a limit.
 
 Losing a `history` file costs little while the grant is valid: with no file, the next export asks for the
 whole past Google still holds. Losing `users` costs one new grant per half.

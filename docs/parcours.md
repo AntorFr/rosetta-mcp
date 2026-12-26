@@ -98,7 +98,7 @@ Vocabulary: a **grant** is the permission a person gives once in the browser for
 |---|---|
 | **Holder** (Monsieur, or a family member with an account) | Talks to an agent, from the phone or the desk: "the video on hulls I watched yesterday, put it in *Voile*". Gives the two grants in a browser. |
 | **Agent client** | Calls the tools with the holder's identity. Never sees a Google credential. |
-| **Operator** (Monsieur) | Creates the Google project, runs the trial, places the OAuth client file, opens the gateway door. |
+| **Operator** (Monsieur) | Prepares the Google project, runs the trial, places the OAuth client file, opens the gateway door. |
 
 ## Needs (YouTube)
 
@@ -116,7 +116,7 @@ Vocabulary: a **grant** is the permission a person gives once in the browser for
   choose there; once granted, the half works with no further gesture until Google ends the grant.
 - **B-15** — While the history grant is valid, Rosetta asks Google for a new export every day
   without anyone calling, and keeps the views of each holder; the first export brings the past Google still holds.
-- **B-16** — When the holder asks the agent what they watched (words of the title or channel, a period, or both),
+- **B-16** — When the holder asks the agent what they watched (words of the title or channel, a period given by a start date, an end date or both, or words and period together),
   Rosetta returns the matching views, newest first, each with its instant and title, and, unless Google gives none (withdrawn video),
   its channel and an address `verbatim` accepts, and always says up to which instant the history is known.
 - **B-17** — While the history grant has 14 days or less left, every history answer says the date it ends and the address
@@ -152,7 +152,7 @@ Needs: B-14, B-15, B-17.
 
 ### P-7 — The trial (the operator, at his desk, before the history half is built)
 Needs: B-19.
-1. In the Google console he creates the project, enables the two APIs, declares the consent screen "in production" and creates the OAuth client (steps listed in `README.md`).
+1. In the Google console he opens the project of the `google` addon (AD-9), enables the two APIs, checks that the consent screen is "in production" and creates an OAuth client (steps listed in `README.md`).
 2. On his workstation he runs the trial command of the repository; it opens Google's consent screen, he accepts for 30 days.
 3. The command asks for an export, waits, reads it in memory and prints its verdict: access open or refused (with Google's words), delay, format, language of the labels, number of views and oldest date. No title, nothing kept.
 4. He gives the verdict to the chain. Open: the history half is built on the observed shape. Refused: he decides on the fallback (AD-15).
@@ -184,7 +184,9 @@ browse playlists or history; YouTube already has one.
 - "Watch later": closed by the YouTube API to every application.
 - Browser cookies and `yt-dlp` for the history: a risk for the account.
 - Deleting or renaming a playlist, reordering it: not asked; done in YouTube.
-- Searches typed, likes, comments, ads and YouTube Music listening: present in the same export, not kept.
+- Searches typed, subscriptions, likes, comments, ads and YouTube Music listening: present in the same export, not kept.
 - History of the current day: an export at most once per 24 hours; up to a day late is accepted by the operator.
+- Importing a Google Takeout file: decided only if the trial fails (AD-15).
+- A limit on how long views are kept, or a tool to erase them: everything is kept (`docs/donnees.md`).
 - Statistics or recommendations drawn from the history: not asked.
 - A message pushed when the grant nears its end: Rosetta only answers calls; the answers say it (B-17).
