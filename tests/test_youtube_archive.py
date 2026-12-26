@@ -342,3 +342,119 @@ def test_libelle_a_apostrophe_typographique_et_espace_insecable_reconnu():
     assert {(c.label, c.kind, c.language) for c in summary.combinations} == {
         ("Vous n'avez pas aimé", "disliked", "fr"), ("Vous avez aimé", "liked", "fr")}
     assert "Secrète" not in summary.text()
+
+
+# --- le titre ou la chaîne d'un AUTRE enregistrement (rosetta-youtube-essai-titres) ---------
+
+CHAMPS_FERMES = {
+    "header": lambda v: {"header": v},
+    "products": lambda v: {"products": [v]},
+    "activityControls": lambda v: {"activityControls": [v]},
+    "details": lambda v: {"details": [{"name": v}]},
+}
+
+
+def porteur(champ, valeur):
+    """Un enregistrement dont aucun texte propre ne parle de la valeur qu'il porte."""
+    return un_enregistrement("Vous avez regardé Sans rapport", **CHAMPS_FERMES[champ](valeur))
+
+
+def autre(titre="Vous avez regardé Autre chose", chaine=None):
+    champs = {"subtitles": [{"name": chaine}]} if chaine else {}
+    return un_enregistrement(titre, **champs)
+
+
+def montrees(summary):
+    """Toutes les valeurs fermées que le résumé affiche."""
+    return {v for c in summary.combinations
+            for v in (c.header, *c.products, *c.activity_controls, *c.details) if v is not None}
+
+
+@pytest.mark.parametrize("champ", CHAMPS_FERMES)
+@pytest.mark.parametrize(("valeur", "voisin", "secret"), [
+    ("Lagune", autre("Vous avez regardé Lagune"), "Lagune"),
+    ("Lagune", autre("Watched Lagune"), "Lagune"),
+    ("Lagune", autre(chaine="Lagune"), "Lagune"),
+    ("Sur Lagune bleue ici", autre("Vous avez aimé Lagune bleue"), "Lagune bleue"),
+    ("Sur Lagune bleue ici", autre(chaine="Lagune bleue"), "Lagune bleue"),
+], ids=["titre-fr", "titre-en", "chaine", "contient-titre", "contient-chaine"])
+@pytest.mark.parametrize("voisin_dabord", [True, False])
+def test_titre_ou_chaine_d_un_autre_enregistrement_masque(champ, valeur, voisin, secret, voisin_dabord):
+    items = [porteur(champ, valeur), voisin]
+    summary = resume(activity_json(items[::-1] if voisin_dabord else items))
+
+    assert "valeur inattendue" in montrees(summary)
+    assert secret.casefold() not in summary.text().casefold()
+
+
+@pytest.mark.parametrize(("titre", "valeur"), [
+    ("Vous avez regardé La   Marée d’Équinoxe", "la marée d'ÉQUINOXE"),
+    ("Vous avez regardé La Marée d'Équinoxe", "Sur LAMARÉE D’ÉQUINOXE"),
+    ("Titre sans libellé connu", "Titre sans libellé connu"),
+])
+def test_casse_espaces_et_apostrophe_ignores_entre_enregistrements(titre, valeur):
+    summary = resume(activity_json([porteur("header", valeur), autre(titre)]))
+
+    assert {c.header for c in summary.combinations} == {"YouTube", "valeur inattendue"}
+
+
+def test_enregistrement_d_une_autre_archive_du_meme_export_compte_aussi():
+    summary = resume(activity_json([porteur("details", "Lagune")]), archive("en", [autre(chaine="Lagune")]))
+
+    assert "Lagune" not in summary.text()
+
+
+@pytest.mark.parametrize("champ", CHAMPS_FERMES)
+@pytest.mark.parametrize(("titre", "valeur", "affichee"), [
+    ("Abcdefghi", "Menu Abcdefghi", True),  # 9 caractères
+    ("Abcde fghi", "Menu Abcde fghi", True),  # 10 bruts, 9 après pliage
+    ("Abcde fghij", "Menu Abcde fghij", False),  # 10 après pliage
+    ("Abcdefghi", "Abcdefghi", False),  # égale : quelle que soit la longueur
+    ("Ab", "Ab", False),
+])
+def test_seuil_des_10_caracteres_apres_pliage(champ, titre, valeur, affichee):
+    summary = resume(activity_json([porteur(champ, valeur), autre(f"Vous avez regardé {titre}")]))
+
+    assert (valeur in montrees(summary)) is affichee
+    assert ("valeur inattendue" in montrees(summary)) is not affichee
+
+
+def test_titre_court_porte_par_son_propre_enregistrement_reste_masque():
+    items = [un_enregistrement("Vous avez regardé Abc", header="Menu Abc"), autre()]
+
+    assert "Menu Abc" not in resume(activity_json(items)).text()
+
+
+@pytest.mark.parametrize("champ", CHAMPS_FERMES)
+@pytest.mark.parametrize("service", ["YouTube", "YouTube Music"])
+@pytest.mark.parametrize("valeur", ["{}", "Application {} mobile"], ids=["nom-seul", "plus-longue"])
+@pytest.mark.parametrize("ou", ["autre-titre", "autre-chaine", "propre-titre", "propre-chaine"])
+def test_noms_des_services_restent_affiches(champ, service, valeur, ou):
+    valeur = valeur.format(service)
+    item = porteur(champ, valeur)
+    if ou == "propre-titre":
+        item["title"] = f"Vous avez consulté {service}"
+    elif ou == "propre-chaine":
+        item["subtitles"] = [{"name": service}]
+    voisin = {"autre-titre": autre(f"Vous avez consulté {service}"), "autre-chaine": autre(chaine=service)}.get(ou, autre())
+
+    assert valeur in montrees(resume(activity_json([item, voisin])))
+
+
+def test_un_nom_de_service_n_ouvre_pas_la_porte_au_titre_qui_le_contient():
+    items = [porteur("header", "YouTube Music au fil de l'eau"), autre("Vous avez regardé YouTube Music au fil de l'eau")]
+
+    assert "fil de l'eau" not in resume(activity_json(items)).text()
+
+
+def test_valeur_neutre_reste_affichee_a_cote_d_une_valeur_masquee():
+    items = [un_enregistrement(details=[{"name": "Lagune"}, {"name": "Depuis une annonce"}]), autre(chaine="Lagune")]
+
+    assert {"Depuis une annonce", "valeur inattendue"} <= montrees(resume(activity_json(items)))
+
+
+def test_titre_d_un_autre_masque_parmi_beaucoup_d_enregistrements():
+    items = [autre(f"Vous avez regardé Film numéro {n}") for n in range(2000)]
+    items += [porteur("header", "Film numéro 1999")]
+
+    assert "Film numéro" not in resume(activity_json(items)).text()
