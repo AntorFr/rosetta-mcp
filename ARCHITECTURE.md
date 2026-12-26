@@ -347,8 +347,11 @@ Rule: the first thing built for the history is the trial command (P-7), run by t
 history tranches wait for its verdict; the playlists do not. The command keeps neither
 token nor archive, and never prints a view: no title, channel, video or archive address, nor any free text of a record. It prints, with counts: the names of
 the fields present; the values of the closed fields (`header`, `products`, `activityControls`, the names in `details`); the kind of
-address (host and path, without parameters); and the opening words shared by at least one title in ten, which are the label and its
-language. The number of views is an estimate by a rule the command states (a video address, no ad detail): the exact rule of AD-12 is drawn from this
+address, taken from a closed list (`watch`, `shorts`, `playlist`, `channel`, `post`, search, YouTube Music, none, other), never the address; and the label
+that opens the title, taken from a closed list of the French and English ones (watched, liked, searched for, subscribed, listened, visited…). A
+title that opens with none of them is counted as "unknown label", with its first word alone when at least five records share it. Counts are given per
+combination of these four, however rare, so that a like never hides among the views.
+The number of views is an estimate by a rule the command states (a video address, no ad detail): the exact rule of AD-12 is drawn from this
 output. Interrupted, it has lost its grant: it has printed the job's number as soon as it had it, and started again with that number and a new
 grant it follows the same export; if Google does not allow it, it says when a new one can be asked (24 hours). Fixtures of the suite are invented, on the observed shape.
 Facts read in Google's documentation on 2026-12-26, not tried: `myactivity.youtube` is a *restricted* scope and accepts a
