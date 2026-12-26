@@ -152,9 +152,9 @@ Needs: B-14, B-15, B-17.
 
 ### P-7 — The trial (the operator, at his desk, before the history half is built)
 Needs: B-19.
-1. In the Google console he opens the project of the `google` addon (AD-9), enables the two APIs, checks that the consent screen is "in production" and creates an OAuth client (steps listed in `README.md`).
+1. In the Google console he opens the project of the `google` addon (AD-9), enables the two APIs, checks that the consent screen is "in production" and creates an OAuth client of type "Web application" with its three return addresses (AD-9) (steps listed in `README.md`).
 2. On his workstation he runs the trial command of the repository; it opens Google's consent screen, he accepts for 30 days.
-3. The command asks for an export, waits, reads it in memory and prints its verdict: access open or refused (with Google's words), delay, format, language of the labels, number of views and oldest date. No title, nothing kept.
+3. The command asks for an export, waits, reads it in memory and prints its verdict: access open or refused (with Google's words), delay, format, fields and labels, estimated number of views and oldest date (AD-14). No title, nothing kept.
 4. He gives the verdict to the chain. Open: the history half is built on the observed shape. Refused: he decides on the fallback (AD-15).
 
 This gesture is a command, not a screen: it is the operator's, done once.
@@ -165,6 +165,7 @@ Needs: B-14.
 2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
 3. He reads `/health`: `youtube` is `ok`; he then follows P-6.
 
+The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment").
 These gestures are files, not screens. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
 
 ### P-9 — Tidy the playlists (the holder, on a Sunday, through the agent)

@@ -271,7 +271,7 @@ Target repositories, in merge order:
 | Rank | Repository | State | Carries |
 |---|---|---|---|
 | 1 | `AntorFr/rosetta-mcp` | existing | the addon, the background hook of the hub, the trial command, the docs |
-| 2 | `AntorFr/k8s-home-lab` | existing | image tag; browser routes behind the SSO; gateway door and its policy |
+| 2 | `AntorFr/k8s-home-lab` | existing | browser routes behind the SSO; gateway door and its policy (the image tag follows by itself, see "Deployment") |
 
 ```
 agent ──JWT──► gateway ──► hub /youtube/ ──► youtube addon ──► YouTube Data API   (playlists, search)
@@ -302,6 +302,9 @@ never in the environment, the image or the repository. The OAuth client belongs 
 scope to this project, or puts its other accesses at risk. Moving then means replacing the file and giving both grants again.
 Known cost: the project's publication status, its Google review and a suspension are shared with Gmail and Calendar, and a holder who
 removes the application's access in their Google account removes it for the three addon uses at once.
+One client serves the hub and the trial: type "Web application", with three return addresses declared at Google: the two callbacks of AD-8
+under `ROSETTA_EXTERNAL_URL`, and `http://localhost:<port>/` for the trial, on one fixed port that `README.md` names. The trial reads the
+same downloaded file, from a path given on its command line.
 Rejected: a project apart from the start (one more project to create and keep, for a risk not yet seen).
 
 ### AD-10 — The daily export is driven by the hub itself
@@ -341,8 +344,13 @@ renewal address in all but the first. The end is the one Google gives (`refresh_
 ### AD-14 — The real access is proved before the history is built
 Binds: B-19, the plan of the epic. Prevents: building a search over data Google may refuse.
 Rule: the first thing built for the history is the trial command (P-7), run by the operator with his account. The
-history tranches wait for its verdict; the playlists do not. The command prints shapes and counts, never a view, and keeps neither
-token nor archive. Fixtures of the suite are invented, on the observed shape.
+history tranches wait for its verdict; the playlists do not. The command keeps neither
+token nor archive, and never prints a view: no title, channel, video or archive address, nor any free text of a record. It prints, with counts: the names of
+the fields present; the values of the closed fields (`header`, `products`, `activityControls`, the names in `details`); the kind of
+address (host and path, without parameters); and the opening words shared by at least one title in ten, which are the label and its
+language. The number of views is an estimate by a rule the command states (a video address, no ad detail): the exact rule of AD-12 is drawn from this
+output. Interrupted, it has lost its grant: it has printed the job's number as soon as it had it, and started again with that number and a new
+grant it follows the same export; if Google does not allow it, it says when a new one can be asked (24 hours). Fixtures of the suite are invented, on the observed shape.
 Facts read in Google's documentation on 2026-12-26, not tried: `myactivity.youtube` is a *restricted* scope and accepts a
 start time; one export per 24 hours; grant of 30 or 180 days; 7 days only while the application is in *Testing*, hence
 "in production"; archive addresses valid 6 hours, data 14 days.
@@ -391,7 +399,8 @@ Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the S
 
 - **Deployment**: same image, same volume, same single replica. New variable `ROSETTA_YOUTUBE_DATA` (default `/data/youtube`), so nothing to set.
   In `k8s-home-lab`, last: the four browser routes on the SSO ingress, the door of the addon in the gateway and its
-  policy, the image tag. The first two change who can reach what: they are the operator's. Until then the addon is mounted but unreachable
+  policy. They change who can reach what: they are the operator's. The image tag is no gesture of this epic: Renovate raises it there once the
+  `v*` tag of this repository has published the image; the operator merges the door after that, `/health` listing `youtube`. Until then the addon is mounted but unreachable
   through the gateway. Saving: the volume's, nothing new; a loss is recoverable (`docs/donnees.md`). Seeing that it works: `/health` for the
   addon, `history_status` for one's own collection; the log says, per export, its state and counts, never a title nor an address.
 - **Security**: the threat is that a person's viewing history, which says a great deal about them, reaches somebody
