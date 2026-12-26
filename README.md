@@ -45,7 +45,7 @@ The MCP endpoint is `/<name>/` (with the trailing slash; `/<name>` answers 307).
 The hub refuses with 413 any addon request body over 4 MiB (the ceiling of Tessera, the gateway the hub sits behind, so nothing it lets through is refused), before the token check; `/git/` keeps its own bounds.
 Per-addon state is reported on `GET /health`. Modules starting with `_` are shared
 helpers, never mounted. Most addons also run standalone over stdio for local debugging
-(`python -m rosetta.addons.maps`); `courrier`, `git`, `github`, `postier`, `quotas` and `verbatim` do not (no `__main__` block).
+(`python -m rosetta.addons.maps`); `courrier`, `git`, `github`, `postier`, `quotas`, `verbatim` and `youtube` do not (no `__main__` block).
 
 An addon with `identity = "user"` holds per-user credentials server-side, keyed on the
 caller's username; machine tokens are refused on its path. Its enrolment routes sit
@@ -68,6 +68,7 @@ behind the ingress SSO instead of the hub JWT. Details: `docs/addons.md` and
 | `transit` | Next departures and disruptions, SNCF and RATP/IDFM (Navitia) | [section](docs/addons.md#transit) |
 | `verbatim` | What was said in a video: published subtitles split into timestamped sentences (`yt-dlp`) | [section](docs/addons.md#verbatim) |
 | `withings` | The caller's Withings data, read-only: activity, body measures, sleep, workouts, devices (user) | [section](docs/addons.md#withings) |
+| `youtube` | The caller's YouTube playlists: list them, after a grant given in the browser (user) | [section](docs/addons.md#youtube) |
 
 ## Authentication
 
@@ -130,12 +131,12 @@ work without it. The hub does not refuse to start on a missing one; an addon's
 |---|---|---|---|---|
 | `ROSETTA_AUTH` | hub | no | `oidc` | `off` disables auth (local dev only) |
 | `ROSETTA_ISSUER` | hub | yes (unset, no default: tokens cannot be validated without it) | none | OIDC issuer (token `iss`) |
-| `ROSETTA_EXTERNAL_URL` | hub, `git`, `github`, `google`, `quotas`, `trace`, `withings` | yes (unset, no default: metadata, callbacks and links are unusable without it) | none | public URL of the hub (RFC 9728 metadata, OAuth callbacks, enrolment links) |
+| `ROSETTA_EXTERNAL_URL` | hub, `git`, `github`, `google`, `quotas`, `trace`, `withings`, `youtube` | yes (unset, no default: metadata, callbacks and links are unusable without it) | none | public URL of the hub (RFC 9728 metadata, OAuth callbacks, enrolment links) |
 | `ROSETTA_AUDIENCE` | hub | no | `ROSETTA_EXTERNAL_URL` | accepted token `aud`; a token audienced to `<audience>/<addon>` is accepted only on that addon |
 | `ROSETTA_JWKS_URI` | hub | no | `<issuer>/jwks.json` | JWKS endpoint override |
 | `ROSETTA_TRUSTED_ISSUERS` | hub | no | empty | extra issuers accepted for validation only, comma-separated, each `<issuer>` or `<issuer>=<jwks_uri>`; without a URI the JWKS is read at `<issuer>/.well-known/jwks.json` |
 | `ROSETTA_ADDONS` | hub | no | all discovered | comma-separated allowlist of addons to mount |
-| `TZ` | `google`, `marees`, `meteo`, `quotas`, `withings` | no | `Europe/Paris` | local zone for bare dates and "today" |
+| `TZ` | `google`, `marees`, `meteo`, `quotas`, `withings`, `youtube` | no | `Europe/Paris` | local zone for bare dates and "today" |
 | `GOOGLE_MAPS_API_KEY` | `maps` | yes | none | Google Maps Platform key |
 | `SNCF_API_KEY` | `transit` | yes | none | SNCF Navitia key |
 | `IDFM_API_KEY` | `transit` | yes | none | IDFM PRIM key |
@@ -152,6 +153,7 @@ work without it. The hub does not refuse to start on a missing one; an addon's
 | `WITHINGS_CLIENT_SECRET` | `withings` | yes | none | Withings OAuth app secret |
 | `ROSETTA_WITHINGS_DATA` | `withings` | no | `/data/withings` | per-user credential store (volume) |
 | `ROSETTA_QUOTAS_DATA` | `quotas` | no | `/data/quotas` | per-user credential store (volume) |
+| `ROSETTA_YOUTUBE_DATA` | `youtube` | no | `/data/youtube` | per-user grant store and the addon's `client_secret.json` (volume) |
 | `ROSETTA_QUOTAS_OWNER` | `quotas` | only with several enrolled subjects | inferred when exactly one is enrolled | whose gauges a machine token reads |
 | `ROSETTA_QUOTAS_CLIENTS` | `quotas` | no | empty = every machine identity the hub authenticated | comma-separated machine subjects allowed to read |
 | `ROSETTA_CLAUDE_UA` | `quotas` | no | `claude-code/2.1.274` | User-Agent sent to Anthropic's usage endpoint; an unrecognised one gets rate-limited |
@@ -230,11 +232,31 @@ bare local start. `tests/test_surface.py` pins the tools, routes, health and env
 variables read by the code against `tests/surface.json`; after an intended change, rewrite the snapshot with
 `python tests/test_surface.py --write` and review the diff.
 
+## YouTube: the playlists
+
+The `youtube` addon reads the caller's own playlists (`playlist_list`; see `docs/addons.md`). It needs one file that nothing else
+provides: the OAuth client file of Google.
+
+### The client file, once
+
+1. Create the OAuth client in the Google console, as in the steps below ("In the Google console, once"): type **"Web
+   application"**, in the project of the `google` addon, with `<ROSETTA_EXTERNAL_URL>/youtube/callback` among its redirect URIs
+   and **YouTube Data API v3** enabled.
+2. Put the downloaded file on the volume as `$ROSETTA_YOUTUBE_DATA/client_secret.json` (default `/data/youtube/client_secret.json`),
+   readable by uid 1000. It holds the client secret: never in the repository, the image or the environment. The file of the
+   `google` addon is not read.
+
+Without it the addon is mounted and every tool answers "non provisionné"; the rest of the hub is unaffected.
+
+Each holder then gives their grant once at `<ROSETTA_EXTERNAL_URL>/youtube/enroll`, in a browser behind the SSO: the address
+is the one the tool returns. `/youtube/enroll` and `/youtube/callback` are not protected by the hub's token: the ingress must
+put them behind its SSO (`Remote-User`).
+
 ## YouTube: the history trial
 
 Before anything is built on the YouTube history, one command asks Google, with your own account, whether it opens the export
-of that history (`scripts/essai_youtube.py`, run on your workstation; it is not in the image). The trial is all there is today:
-the `youtube` addon is not built yet. It reads the export in memory,
+of that history (`scripts/essai_youtube.py`, run on your workstation; it is not in the image). The `youtube` addon does not
+read the history yet. The command reads the export in memory,
 keeps neither token nor archive, never revokes anything, and prints no video title, channel name or video address.
 
 ### In the Google console, once
@@ -243,7 +265,7 @@ keeps neither token nor archive, never revokes anything, and prints no video tit
 2. Enable the two APIs (the command's messages call this step « activer les deux API »): **YouTube Data API v3** and **Data Portability API**.
 3. On the OAuth consent screen, set the publication status to **"In production"** (in *Testing*, a grant ends after 7 days).
 4. Create an OAuth client (« client OAuth » in the command's messages) of type **"Web application"** with these three authorised
-   redirect URIs (the first two serve the future addon, the last one the trial):
+   redirect URIs (the first two serve the addon, the history one once it is built; the last one the trial):
    - `<ROSETTA_EXTERNAL_URL>/youtube/callback`
    - `<ROSETTA_EXTERNAL_URL>/youtube/history/callback`
    - `http://localhost:8714/`
@@ -293,8 +315,8 @@ Published as `ghcr.io/antorfr/rosetta-mcp` (SemVer tags and `sha-`, `latest` for
 runs only on a `v*` tag, after checking the `tests-complets` attestation of the tagged commit; no `:main` image). Plain
 container, port 8200, runs as user `rosetta` (uid 1000), configured by environment.
 
-The addons that store credentials (`google`, `github`, `withings`, `quotas`) write per-user files under
-`/data` (`/data/google`, `/data/github`, `/data/withings`, `/data/quotas` by default, each
+The addons that store credentials (`google`, `github`, `withings`, `quotas`, `youtube`) write per-user files under
+`/data` (`/data/google`, `/data/github`, `/data/withings`, `/data/quotas`, `/data/youtube` by default, each
 overridable, see Configuration). The image creates no `/data` and declares no `VOLUME`:
 mount a persistent volume at `/data`, writable by uid 1000, or credentials are lost with the
 container. Formats: `docs/donnees.md`.
