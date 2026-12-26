@@ -13,7 +13,7 @@ code does not write is not listed.
 | Quotas credentials | `ROSETTA_QUOTAS_DATA` | `/data/quotas` | `quotas` | Claude credential per username |
 | GitHub data | `ROSETTA_GITHUB_DATA` | `/data/github` | `github` | per-subject enrolment |
 
-Rules: one file per subject, keyed on `preferred_username`; a verified token carrying
+Rules: one file per subject, keyed on `preferred_username`; for `google` only, a verified token carrying
 both username and IdP `sub` teaches an identity bridge so a `sub`-only token resolves
 the same file; machine tokens are refused (403) on `identity = "user"` addons.
 
@@ -89,7 +89,7 @@ No `state.key` file: the `state` of the GitHub OAuth flow is signed with a key d
 `github`: `base64url(sub|timestamp|sig)`, digest truncated to 32 hex characters, valid 600 s.
 Neither ticket is persisted (only the used nonces of google and withings are); changing either format invalidates the states in flight.
 
-The four stores (google, withings, quotas, github) are read and written as before; `state_nonces.json` is the only new file, in google and withings.
+The four stores (google, withings, quotas, github) are read and written as before `rosetta-dependances`; `state_nonces.json` is the only new file, in google and withings.
 
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
