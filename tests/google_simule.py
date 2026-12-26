@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -69,6 +70,8 @@ class GoogleSimule:
         return self.time
 
     async def sleep(self, seconds: float) -> None:
+        if seconds <= 1:  # the wait for the consent's answer: leave the listening thread the time to take it
+            time.sleep(0.01)
         self.time += seconds
 
     def client_file(self, folder: Path) -> Path:
