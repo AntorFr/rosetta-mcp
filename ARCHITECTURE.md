@@ -422,7 +422,7 @@ Rule: the addon is `src/rosetta/addons/youtube.py`, `identity = "user"`, no `req
 return address as arguments; nothing of it is copied. The enrolment asks the single scope `https://www.googleapis.com/auth/youtube`, `access_type=offline`, `prompt=consent`.
 The `state` keeps the common format; its signing key is derived from `state.key` and the name of the half (`HMAC(state.key, half)`), by an optional argument of
 `state_codec` whose absence leaves `google` and `withings` byte for byte as they are. So a ticket of one half is an invalid ticket for the other, with no new field.
-The return is examined in this order: the ticket, the person (`retour_d_un_autre`), its single use, the client file, Google's `error`, the exchange, the scopes granted. The record is written only
+The return is examined in this order: somebody is signed in (no `Remote-User`: refused, stricter than `google`, since both routes are behind the SSO), the ticket, the person (`retour_d_un_autre`), its single use, the client file, Google's `error`, the exchange, the scopes granted. The record is written only
 after the last one, by `write_user`, on the file read again at that instant and with no wait between reading and writing: the other half's grant is kept.
 Rejected: a field "half" in the ticket (a new format for all the addons).
 
@@ -437,12 +437,12 @@ youtube.com), `accessNotConfigured` or `SERVICE_DISABLED` ("non provisionné": t
 
 ### AD-playlists-3 — E-1 is a table of states, and the stub hub opens each one
 Binds: E-1, the stub. Prevents: a page state nobody can look at, and a test door in the image.
-Rule: the states of E-1 (glyph, title, text, HTTP status, link or not) are one table in `youtube.py`, rendered by `enrol_page`; the two states only the history provokes are in it from now on, and
-the next slice calls them. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most, otherwise `HTTP <status>`.
+Rule: the states of E-1 (glyph, title, text, HTTP status, link or not) are one table in `youtube.py`, rendered by `enrol_page` without a new style (the link keeps the card's text colour, `color:inherit`, readable in dark); the two states only the history provokes are in it from now on, and
+the next slice calls them. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most, otherwise `HTTP <status>`; the two codes of the addon's own are in `docs/ecrans.md`.
 `tests/hub_youtube_bouchon.py <port>` starts the real hub, its token check included, with the fake Google (AD-essai-6) behind the addon, and adds outside the hub's code:
 `/bouchon`, a page listing everything below; `/bouchon/etats/<name>`, each state of E-1 rendered by the addon's own function, `<name>` being given in `docs/ecrans.md`; a local consent page (accept, decline, fail) to which the
 enrolment redirects; two invented holders, chosen for the browser at `/bouchon/qui/<name>` (which sets the `Remote-User` the SSO would set), and for each a token, plus a token bearing only
-the opaque subject and a machine token; the switches of the fake (grant withdrawn, daily allowance spent, search allowance spent, client file absent). All of it is in `tests/`, hence not in the image.
+the opaque subject and a machine token; the switches of the fake (grant withdrawn, client file absent; with the tools that write, daily allowance spent and search allowance spent). All of it is in `tests/`, hence not in the image.
 Rejected: a parameter of the real routes that shows a state (reachable in production).
 
 ### AD-playlists-4 — What the tools accept and return

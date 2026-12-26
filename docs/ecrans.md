@@ -25,9 +25,9 @@ Usages: no account menu, no navigation, no theme switch; at most one link, "Reco
 |---|---|---|
 | **E-1** — Result of a YouTube grant | the return from Google's consent screen, opened by the address the agent gave (P-6) | saying which half is open, until when, or what to do again |
 
-| Screen | Holder signed in to the house SSO | Agent or machine | Nobody signed in |
+| Screen | Holder signed in to the house SSO (the operator is one, for his own grant only) | Agent or machine | Nobody signed in |
 |---|---|---|---|
-| E-1 | read the result of their own grant | no access: a browser page, holding no data | refused by the SSO in front; if reached anyway, "Accès refusé" |
+| E-1 | read the result of their own grant | refused by the SSO in front, like nobody signed in; no tool gives the page | refused by the SSO in front; if reached anyway, "Accès refusé" |
 
 ### E-1 — Result of a YouTube grant
 
@@ -38,28 +38,31 @@ Mock-up: `docs/maquettes/accord-youtube.html`. The page shows no video title and
 | playlists granted | Playlists ouvertes | Vos playlists YouTube sont désormais accessibles à vos agents. Cette page peut être fermée. |
 | history granted | Historique ouvert | Rosetta demandera votre historique chaque jour, jusqu'au *date*. Le premier relevé peut prendre plusieurs heures. Cette page peut être fermée. |
 | duration "once" chosen | Durée à revoir | Google n'a ouvert l'accès que pour une fois. Choisir « 180 jours » la prochaine fois. — then the link « Recommencer » |
-| refused or box left unticked | Accord non donné | Rien n'a été changé. — then the link « Recommencer » |
+| refused or box left unticked | Accord non donné | Rien n'a été changé. Pour ouvrir l'accès, accepter sur la page de Google, en cochant la case si elle s'affiche. — then the link « Recommencer » |
 | link expired or already used | Lien expiré | Ce lien n'est valable que dix minutes et une seule fois. — then the link « Recommencer » |
-| Google fails | Google n'a pas répondu comme prévu | Rien n'a été changé. Réessayer plus tard. — with Google's error code |
+| Google fails | Google n'a pas répondu comme prévu | Rien n'a été changé. Réessayer plus tard. Code : *code*. |
 | return started by another person | Accès refusé | Ce retour n'appartient pas à la personne connectée. |
 | addon not provisioned | Configuration absente | Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire. |
 
-How each state is reached, and what identifies it. "Half" is the one whose consent was being given; « Recommencer » leads to that half's address.
+How each state is reached, and what identifies it. "Half" is the one of the return address Google called, whatever the ticket says; « Recommencer » leads
+to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the playlists, `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll` for the history. Above the title the card always says « Rosetta · YouTube ».
+*date* is written « 24 juin 2027 », in the house time zone. *code* is Google's own (« server_error »), or « HTTP 503 », « injoignable », « sans_jeton ».
 
 | State | Name in the stub | Glyph | Reached when | HTTP |
 |---|---|---|---|---|
 | playlists granted | `playlists` | 🎞️ | Google gave the grant and the box is ticked | 200 |
 | history granted | `historique` | 🗓️ | same, for the history, with a duration | 200 |
 | duration "once" chosen | `duree` | ⏳ | history only: Google gave no lasting grant | 400 |
-| refused or box left unticked | `refus` | ✋ | the person declined, or accepted without the box | 400 |
+| refused or box left unticked | `refus` | ✋ | the person declined, or Google's answer does not list the access asked (box left unticked) | 400 |
 | link expired or already used | `expire` | ⏳ | the return bears a ticket that is absent, altered, over ten minutes old, already presented, or of the other half | 400 |
-| Google fails | `erreur` | 🛑 | Google returns another error, does not answer, or gives an incomplete grant | 502 |
+| Google fails | `erreur` | 🛑 | Google returns another error (its code), does not answer (`injoignable`), or lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
 | return started by another person | `autre` | 🚪 | the person signed in is not the one who started | 403 |
 | addon not provisioned | `absente` | 🧩 | the client file is absent or unreadable, at the start or on return | 500 |
 
-Whatever the state other than the first two, a grant given earlier is left as it was. Variant of « Accès refusé », when the starting address is opened with nobody signed in (403, stub name `sans-sso`):
+Whatever the state other than the first two, a grant given earlier is left as it was. Variant of « Accès refusé », when the starting address or the return is opened with nobody signed in (403, stub name `sans-sso`):
 « Cette page passe par le SSO de la maison — pas par la porte de service. », the sentence `google` already uses.
-The stub hub of `tests/` opens each one at `/bouchon/etats/<name>` (dates and codes invented). Slice `rosetta-youtube-playlists` builds the page and all its states; the
+The stub hub of `tests/` opens each one at `/bouchon/etats/<name>` (dates and codes invented); `refus`, `expire` and `erreur` are shown there for the playlists, `duree` for the history. Slice `rosetta-youtube-playlists` builds the page and all its states; the
 two that only the history provokes are met for real with `rosetta-youtube-historique`.
 
+Extreme content: the only variable parts are a date and a code of 40 characters at most; the code wraps inside the card, which never scrolls sideways at 390 px.
 Empty, loading and offline: not applicable — the page is a single answer of the server; before it, the browser shows Google's.
