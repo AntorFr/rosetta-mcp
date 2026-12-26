@@ -349,7 +349,7 @@ token nor archive, and never prints a view: no title, channel, video or archive 
 the fields present; the values of the closed fields (`header`, `products`, `activityControls`, the names in `details`); the kind of
 address, taken from a closed list (`watch`, `shorts`, `playlist`, `channel`, `post`, search, YouTube Music, none, other), never the address; and the label
 that opens the title, taken from a closed list of the French and English ones (watched, liked, searched for, subscribed, listened, visited…). A
-title that opens with none of them is counted as "unknown label", with its first word alone when at least five records share it. Counts are given per
+title that opens with none of them is only counted, as "unknown label": if these are many, the list is completed and the trial run again. Counts are given per
 combination of these four, however rare, so that a like never hides among the views.
 The number of views is an estimate by a rule the command states (a video address, no ad detail): the exact rule of AD-12 is drawn from this
 output. Interrupted, it has lost its grant: it has printed the job's number as soon as it had it, and started again with that number and a new
