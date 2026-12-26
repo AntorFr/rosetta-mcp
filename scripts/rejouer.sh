@@ -10,8 +10,9 @@
 # à zéro test.
 #
 # Environnement : réutilise le virtualenv .venv-suite de suite-attestee.sh s'il existe ;
-# sinon le crée et fait `pip install -e .[dev]` comme elle (le coût d'un venv neuf n'est
-# payé qu'au premier rejeu). Aucun pytest préinstallé n'est supposé.
+# sinon le crée et installe comme elle requirements.lock puis `.[dev]` (le coût d'un venv
+# neuf n'est payé qu'au premier rejeu). Un virtualenv réutilisé est ramené aux versions du
+# verrou, sans réinstaller Rosetta. Aucun pytest préinstallé n'est supposé.
 #
 # Sortie : le même rapport JUnit, resultats.xml, avec les seuls tests nommés. Ni ruff, ni
 # couverture, ni plancher de couverture.
@@ -30,10 +31,12 @@ if [ ! -x "$VENV/bin/pytest" ]; then
   python3 -m venv "$VENV"
   # shellcheck disable=SC1091
   . "$VENV/bin/activate"
+  pip install --quiet --require-hashes -r requirements.lock
   pip install --quiet -e '.[dev]'
 else
   # shellcheck disable=SC1091
   . "$VENV/bin/activate"
+  pip install --quiet --require-hashes -r requirements.lock
 fi
 
 COLLECTE=$(mktemp)
