@@ -161,11 +161,13 @@ Invariants:
 | the holder, through an agent bearing their identity | use, renew | use, renew | read |
 | the daily collection | no use | use | write, for the holder whose file it opens |
 | another holder, a machine identity | nothing | nothing | nothing |
+| the operator | no tool; holds the volume | no tool; holds the volume | no tool; holds the volume, so could open any file: a trust the holder is told about, as for the other stores |
 
 ### Keeping and losing
 
 **[À TRANCHER]** How long views are kept, and how they are erased. Recommendation: no time limit (finding an old video
-is the purpose), and erasure on request by the operator, who deletes the holder's file; no erasing tool. Consequence to
+is the purpose), and erasure on request by the operator, who removes the holder's history grant from `users/<safe>.json` **and then** their `history` file (the file alone would
+be refilled by the next export); no erasing tool. A history grant given again later brings back what Google still holds. Consequence to
 know: a view erased at Google after an export stays in Rosetta. Reversed if a family member other than the operator
 uses the history, or if the operator wants what he erases at Google to disappear here: then a limit or an erasing tool.
 

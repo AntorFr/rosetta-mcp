@@ -15,6 +15,9 @@ Web, phone and desktop, one card centred on the page; nothing to type, no script
 The existing card shared by every addon (`enrol_page` in `addons/_common.py`): one glyph, the
 service name in small capitals, a title of a few words, one or two sentences; system font, warm paper
 background, dark variant following the browser. A new addon supplies its words, never a new style.
+References: the result cards of `google`, `withings` and `github`, which the holder has already met. Character: a
+short note left by the house, calm and factual, that says it can be closed.
+Usages: no account menu, no navigation, no theme switch; at most one link, "Recommencer".
 
 ## Screens
 

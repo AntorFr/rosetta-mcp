@@ -117,8 +117,8 @@ Vocabulary: a **grant** is the permission a person gives once in the browser for
 - **B-15** — While the history grant is valid, Rosetta asks Google for a new export every day
   without anyone calling, and keeps the views of each holder; the first export brings the past Google still holds.
 - **B-16** — When the holder asks the agent what they watched (words of the title or channel, a period, or both),
-  Rosetta returns the matching views, newest first, each with its instant, title, channel and
-  an address `verbatim` accepts, and always says up to which instant the history is known.
+  Rosetta returns the matching views, newest first, each with its instant and title, and, unless Google gives none (withdrawn video),
+  its channel and an address `verbatim` accepts, and always says up to which instant the history is known.
 - **B-17** — While the history grant has 14 days or less left, every history answer says the date it ends and the address
   to renew it; if it has ended, then the views already kept stay searchable and the answer says that
   nothing newer is being collected.
