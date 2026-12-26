@@ -286,3 +286,16 @@ def test_rien_n_est_ecrit_sur_le_disque(monkeypatch):
         monkeypatch.setattr(os, nom, interdit)
 
     assert resume(data, html_archive()).records == 105
+
+
+@pytest.mark.parametrize("valeur", [
+    "video.info/watch?v=zzz",
+    "boutique.shop/promo/zzz",
+    "regarde.video.app/zzz",
+    "192.0.2.7/video/zzz",
+])
+def test_champ_ferme_portant_une_adresse_sans_schema_hors_extensions_courantes_est_masque(valeur):
+    text = resume(activity_json([un_enregistrement(header=valeur)])).text()
+
+    assert valeur not in text
+    assert "valeur inattendue" in text
