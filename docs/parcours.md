@@ -1,7 +1,9 @@
 # Rosetta — who it serves, needs, journeys
 
-> Scope: this page records the needs and journeys of the quality epic, done at v0.29.0–0.30.0.
-> It is history, not a description of current behaviour (for that: `README.md`, `docs/addons.md`).
+> Scope: two parts. The first (B-1 to B-9, P-1 to P-4) records the needs and journeys of the
+> quality epic, done at v0.29.0–0.30.0: it is history, not a description of current behaviour
+> (for that: `README.md`, `docs/addons.md`). The second, *YouTube* (B-10 to B-19, P-5 to P-9), at
+> the end of the page, describes the `youtube` addon.
 > `docs/recommandations.md`, cited below, was written by the recommendations slice (R-1 to R-11).
 
 Rosetta is a modular MCP hub (see `ARCHITECTURE.md`). This document covers the
@@ -78,3 +80,111 @@ standard **without any functional change**. Product behaviour is described in
 - Deployment manifests in `AntorFr/k8s-home-lab` (`clusters/tantive/home/mcp/`):
   reserved to the operator; deployment-side findings go to the recommendations.
 - Type-checking with mypy: recommended, not imposed (see AD-6).
+
+# YouTube — find what I watched, keep my playlists
+
+The `youtube` addon works on the caller's own YouTube account, like `google` does on a mailbox.
+It has two independent halves: **playlists** (YouTube Data API v3) and **watch history** (the
+official activity export, Data Portability API). Each half works when the other is not
+granted, expired or refused by Google.
+
+Vocabulary: a **grant** is the permission a person gives once in the browser for one half; a
+**view** is one video watched at one instant; an **export** is the archive Google prepares; the
+**trial** is the one-off real test of the history access.
+
+## For whom (YouTube)
+
+| Role | Circumstance |
+|---|---|
+| **Holder** (Monsieur, or a family member with an account) | Talks to an agent, from the phone or the desk: "the video on hulls I watched yesterday, put it in *Voile*". Gives the two grants in a browser. |
+| **Agent client** | Calls the tools with the holder's identity. Never sees a Google credential. |
+| **Operator** (Monsieur) | Creates the Google project, runs the trial, places the OAuth client file, opens the gateway door. |
+
+## Needs (YouTube)
+
+- **B-10** — When the holder asks the agent for their playlists or for the content of one, Rosetta returns
+  every playlist of the account (title, visibility, number of videos) or every video of
+  that playlist in order, and says how to get the rest when the list is cut.
+- **B-11** — When the holder asks the agent to create a playlist, Rosetta creates it on their account,
+  **private** unless they ask for another visibility.
+- **B-12** — When the holder asks the agent to add a video to a playlist, or to remove one, Rosetta does it and
+  returns the resulting state; if the video is already there, then Rosetta adds nothing and says so.
+  If the target is "Watch later", then Rosetta answers that YouTube closes that list to applications.
+- **B-13** — When the holder asks the agent to look for a video on YouTube, Rosetta returns matching videos, each
+  with its title, channel and an address the `verbatim` addon accepts.
+- **B-14** — When a half is used without its grant, Rosetta answers with the address to open, and what to
+  choose there; once granted, the half works with no further gesture until Google ends the grant.
+- **B-15** — While the history grant is valid, Rosetta asks Google for a new export every day
+  without anyone calling, and keeps the views of each holder; the first export brings the past Google still holds.
+- **B-16** — When the holder asks the agent what they watched (words of the title or channel, a period, or both),
+  Rosetta returns the matching views, newest first, each with its instant, title, channel and
+  an address `verbatim` accepts, and always says up to which instant the history is known.
+- **B-17** — While the history grant has 14 days or less left, every history answer says the date it ends and the address
+  to renew it; if it has ended, then the views already kept stay searchable and the answer says that
+  nothing newer is being collected.
+- **B-18** — Rosetta never lets one holder's views be read by another identity, a machine
+  included, and writes no title, channel, or archive address in a log or in `/health`.
+- **B-19** — When the operator runs the trial with their own account, it says whether Google opens the
+  history export to this private application, after how long the archive comes, and which shape it has,
+  without printing any view. The history half is built only after a successful trial.
+
+## Journeys (YouTube)
+
+### P-5 — Find yesterday's video, keep it, read it (the holder, on the phone, the next evening)
+Needs: B-10, B-12, B-16, B-17, B-18.
+1. He asks his agent: "the video on hull shapes I watched yesterday". The **agent** searches the history.
+2. The agent answers with the title, the channel and the time of the view.
+3. He says "put it in *Voile*". The **agent** lists the playlists, finds the one named, adds the video.
+4. He asks what it says about foils. The **agent** passes the address to `verbatim`, which returns the subtitles.
+
+**High point**: step 2, the right video from a vague memory.
+**Failure**: the video was watched this morning and the last export stops last night → nothing
+matches, and the answer says up to when the history is known; the agent says so instead of "you never watched it".
+
+### P-6 — Give the grants, then renew (the holder, once, then at most every 180 days)
+Needs: B-14, B-15, B-17.
+1. The agent's first attempt returns an address and, for the history, the instruction "choose 180 days". He opens it in a browser behind the house SSO.
+2. Google shows its own consent screen; he accepts.
+3. He lands on the result page (**E-1**), which says which half is open, and until when for the history.
+4. Within 14 days of the end, the agent's history answers carry the date and the address; he does steps 1 to 3 again.
+
+**Failure**: he picks "once" instead of a duration, or refuses → E-1 says what to do again, and a grant given earlier is left as it was.
+
+### P-7 — The trial (the operator, at his desk, before the history half is built)
+Needs: B-19.
+1. In the Google console he creates the project, enables the two APIs, declares the consent screen "in production" and creates the OAuth client (steps listed in `README.md`).
+2. On his workstation he runs the trial command of the repository; it opens Google's consent screen, he accepts for 30 days.
+3. The command asks for an export, waits, reads it in memory and prints its verdict: access open or refused (with Google's words), delay, format, language of the labels, number of views and oldest date. No title, nothing kept.
+4. He gives the verdict to the chain. Open: the history half is built on the observed shape. Refused: he decides on the fallback (AD-15).
+
+This gesture is a command, not a screen: it is the operator's, done once.
+
+### P-8 — Put it in service (the operator, once)
+Needs: B-14.
+1. He places the OAuth client file on the volume.
+2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
+3. He reads `/health`: `youtube` is `ok`; he then follows P-6.
+
+These gestures are files, not screens. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
+
+### P-9 — Tidy the playlists (the holder, on a Sunday, through the agent)
+Needs: B-10, B-11, B-12, B-13.
+1. "What is in *À trier*?" The **agent** lists the content.
+2. "Make a list *Cuisine* and move the three recipes there." The **agent** creates it, adds the three, then removes them from the first.
+3. "Find that sourdough video by the baker from Nantes and add it." The **agent** searches YouTube, proposes, and adds the one he picks.
+
+**Failure**: the daily allowance Google gives the application is spent → the answer says so and when it comes back; what was already moved stays, and is named.
+
+Every gesture of the holder goes through the agent, except the grant (E-1): there is no page to
+browse playlists or history; YouTube already has one.
+
+## Out of scope (YouTube)
+
+- Subtitles: `verbatim` already does them; the addon only returns addresses it accepts.
+- "Watch later": closed by the YouTube API to every application.
+- Browser cookies and `yt-dlp` for the history: a risk for the account.
+- Deleting or renaming a playlist, reordering it: not asked; done in YouTube.
+- Searches typed, likes, comments, ads and YouTube Music listening: present in the same export, not kept.
+- History of the current day: an export at most once per 24 hours; up to a day late is accepted by the operator.
+- Statistics or recommendations drawn from the history: not asked.
+- A message pushed when the grant nears its end: Rosetta only answers calls; the answers say it (B-17).

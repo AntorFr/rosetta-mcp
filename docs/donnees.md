@@ -1,7 +1,8 @@
 # Rosetta — data
 
-Rosetta has no database. Its state is a set of **per-subject files** written by the
-user-data addons, under a volume. Everything below is
+Rosetta has no shared database. Its state is a set of **per-subject files** written by the
+user-data addons, under a volume; the watch history of `youtube` is one small SQLite file per
+subject (last section). Everything below, that section excepted, is
 read from the code (`src/rosetta/addons/_common.py` and the four addons); a field the
 code does not write is not listed.
 
@@ -89,3 +90,84 @@ No `state.key` file: the `state` of the GitHub OAuth flow is signed with a key d
 Neither ticket is persisted (only the used nonces of google and withings are); changing either format invalidates the states in flight.
 
 The four stores (google, withings, quotas, github) are read and written as before; `state_nonces.json` is the only new file, in google and withings.
+
+## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
+
+### Concepts
+
+```mermaid
+erDiagram
+  HOLDER ||--o{ GRANT : "gives (one per half)"
+  HOLDER ||--o{ VIEW : "watched"
+  HOLDER ||--o{ EXPORT : "is collected by"
+  EXPORT |o--o{ VIEW : "brought first"
+```
+
+- **Holder** — the subject, keyed as in the other stores. **Playlists are not an entity here**: they
+  live at YouTube, are read at each call and are never stored.
+- **Grant** — one per holder and per half (`playlists`, `history`), given and lost independently.
+- **Export** — one request to Google and its fate.
+- **View** — one video watched at one instant.
+
+Invariants:
+1. a holder has at most one grant per half;
+2. the same view received twice (overlapping exports) exists once;
+3. a holder has at most one export under way;
+4. a view always has an instant and a title; its video address may be missing (video withdrawn);
+5. a holder's views are in a file that holds nobody else's.
+
+### Files
+
+| File | Content |
+|---|---|
+| `client_secret.json` | provisioned by the operator, same format as Google's |
+| `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); `expires_at` is the end given by Google; written atomically |
+| `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included |
+| `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google |
+
+### `history/<safe>.db`
+
+| Table | Column | Rule |
+|---|---|---|
+| `view` | `id` | primary key |
+| | `watched_at` | NOT NULL, UTC instant as Google gives it |
+| | `video_id` | nullable: absent when Google gives no address (withdrawn video) |
+| | `title` | NOT NULL, without the "watched" label; the raw label when Google gives no title |
+| | `channel` | nullable: absent when Google gives none |
+| | `export_id` | nullable reference to `export`, `ON DELETE SET NULL`: which export brought it first |
+| `export` | `id` | primary key |
+| | `job_id` | NOT NULL, UNIQUE: Google's job |
+| | `requested_at` | NOT NULL |
+| | `since` | nullable: absent for an export of the whole past |
+| | `until` | nullable until complete: the instant up to which the history is known |
+| | `state` | NOT NULL, CHECK in (`running`, `done`, `failed`) |
+| | `retries` | NOT NULL, default 0, CHECK between 0 and 3 |
+
+- (2) unique index on `view (watched_at, coalesce(video_id, title))`; receiving a view again is not an error.
+- (3) unique partial index on `export (state) WHERE state = 'running'`.
+- (1) and (5) are carried by the file layout, not by a constraint: JSON keys and one file per subject.
+- Search index: full text over `title` and `channel`, insensitive to case and accents (words of B-16); index on
+  `watched_at` (period, newest first).
+- Physical: SQLite of the Python standard library, WAL, `synchronous=FULL`, `foreign_keys` on, one writer
+  (single replica, AD-doc-18); the volume is a local disk, never NFS.
+- Tenancy: one file per subject; no query spans two subjects.
+- Schema version noted in the file from the start (`user_version`). No upgrade mechanism now: it is built with
+  the first change of schema. A file newer than the code is refused with a clear message.
+
+### Rights
+
+| | playlists grant | history grant | views and exports |
+|---|---|---|---|
+| the holder, through an agent bearing their identity | use, renew | use, renew | read |
+| the daily collection | no use | use | write, for the holder whose file it opens |
+| another holder, a machine identity | nothing | nothing | nothing |
+
+### Keeping and losing
+
+**[À TRANCHER]** How long views are kept, and how they are erased. Recommendation: no time limit (finding an old video
+is the purpose), and erasure on request by the operator, who deletes the holder's file; no erasing tool. Consequence to
+know: a view erased at Google after an export stays in Rosetta. Reversed if a family member other than the operator
+uses the history, or if the operator wants what he erases at Google to disappear here: then a limit or an erasing tool.
+
+Losing a `history` file costs little while the grant is valid: with no file, the next export asks for the
+whole past Google still holds. Losing `users` costs one new grant per half.
