@@ -185,11 +185,12 @@ suite is declared in `.sdlc.yaml` and played alone by `scripts/suite-attestee.sh
 (fresh `.venv-suite`, same steps, any Python ≥ 3.12). The suite has no slow class, so the
 local level (the `local:` key of `.sdlc.yaml`) is that same script. To replay named tests only, without lint or
 coverage: `scripts/rejouer.sh tests.test_hub.test_addons_allowlist` (JUnit names, bare or
-prefixed by the classname; exits 2 on an unknown name; reuses `.venv-suite`, creates it if
-missing; writes `resultats.xml` with those tests only). By hand, the equivalent:
+prefixed by the classname; exits 2 on an unknown name; reuses `.venv-suite`, brought back to
+`requirements.lock`, creates it if missing; writes `resultats.xml` with those tests only). By hand, the equivalent:
 
 ```bash
 python3 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements.lock   # first: the versions the image ships
 .venv/bin/pip install -e .[dev]
 .venv/bin/ruff check .                                # lint
 .venv/bin/pytest --cov --cov-report=term-missing      # tests + coverage
@@ -203,7 +204,7 @@ Once started with auth off, an addon answers MCP over POST on its slash-terminat
 
 Production dependencies (direct and transitive) are frozen in `requirements.lock`: `==` and hashes,
 all platforms; the image installs from it alone (`pip install --require-hashes -r requirements.lock`,
-then `--no-deps .`). `pyproject.toml` keeps floors. `yt-dlp` is frozen like the rest (R-3) and bumped on
+then `--no-deps .`), and the suite plays on the same versions. `pyproject.toml` keeps floors. `yt-dlp` is frozen like the rest (R-3) and bumped on
 purpose when `verbatim` stops answering. To bump, with [uv](https://docs.astral.sh/uv/) installed
 outside the repository (`python3 -m venv /tmp/outils && /tmp/outils/bin/pip install uv`, then call `/tmp/outils/bin/uv`):
 
@@ -228,6 +229,63 @@ answers `degraded` and names the addons whose variables are missing: the expecte
 bare local start. `tests/test_surface.py` pins the tools, routes, health and environment
 variables read by the code against `tests/surface.json`; after an intended change, rewrite the snapshot with
 `python tests/test_surface.py --write` and review the diff.
+
+## YouTube: the history trial
+
+Before anything is built on the YouTube history, one command asks Google, with your own account, whether it opens the export
+of that history (`scripts/essai_youtube.py`, run on your workstation; it is not in the image). The trial is all there is today:
+the `youtube` addon is not built yet. It reads the export in memory,
+keeps neither token nor archive, never revokes anything, and prints no video title, channel name or video address.
+
+### In the Google console, once
+
+1. Open the Google Cloud project that already serves the `google` addon.
+2. Enable the two APIs (the command's messages call this step « activer les deux API »): **YouTube Data API v3** and **Data Portability API**.
+3. On the OAuth consent screen, set the publication status to **"In production"** (in *Testing*, a grant ends after 7 days).
+4. Create an OAuth client (« client OAuth » in the command's messages) of type **"Web application"** with these three authorised
+   redirect URIs (the first two serve the future addon, the last one the trial):
+   - `<ROSETTA_EXTERNAL_URL>/youtube/callback`
+   - `<ROSETTA_EXTERNAL_URL>/youtube/history/callback`
+   - `http://localhost:8714/`
+5. Download its client file and keep it **outside the repository**: it holds the client secret.
+
+The application is not verified by Google: the consent screen may warn about it. Go on through **"Advanced"**.
+
+### Run the trial
+
+From a clone of this repository, with Python ≥ 3.12:
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
+python scripts/essai_youtube.py --client ~/path/to/client_secret.json
+```
+
+The command opens Google's consent screen (it also prints the address): tick the YouTube history and accept for 30 days; the
+browser then says to go back to the terminal. Port 8714 of the workstation must be free. Without an answer for 15 minutes the
+command stops; if Google showed a refusal on its own page, those words are the verdict.
+
+It then asks for the export and waits, possibly for hours, saying where it stands. It prints the export's number as soon as it
+has it. **If it is cut**, run the command it printed, from the root of the clone with the virtualenv active (`. .venv/bin/activate`),
+and accept again: it follows the same export without asking for another one.
+
+```bash
+python scripts/essai_youtube.py --client ~/path/to/client_secret.json --export <number>
+```
+
+Google allows one export per 24 hours, and keeps an export's data for 14 days (its documentation, not tried): resume within
+that time.
+
+### The three endings
+
+Copy the last block as it is into the discussion of the `rosetta-youtube` epic, in the store of the development chain (not in this repository): the
+history half waits for it.
+
+| Ending | Exit code | Meaning |
+|---|---|---|
+| `ACCÈS OUVERT` | 0 | Google delivered the export: delay, format, field names, closed values with their counts, estimated number of views and oldest date. If the archive could not be received or read, the reason is said; the access is still open |
+| `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope; its words are printed |
+| `SANS VERDICT` | 2 | Nothing is concluded (consent declined or incomplete, no answer, client file, API not enabled, export already requested, failure…): the command says what to do |
 
 ## Deployment
 

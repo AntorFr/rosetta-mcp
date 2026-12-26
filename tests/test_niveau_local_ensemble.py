@@ -64,7 +64,7 @@ def copie(tmp_path):
         pytest.skip("needs .venv-suite (made by suite-attestee.sh)")
     for d in ("scripts", "tests", "src", "docs", ".github"):
         shutil.copytree(ROOT / d, tmp_path / d, ignore=shutil.ignore_patterns("__pycache__", "resultats.xml"))
-    for f in ("pyproject.toml", "ARCHITECTURE.md", "README.md", "CLAUDE.md"):
+    for f in ("pyproject.toml", "ARCHITECTURE.md", "README.md", "CLAUDE.md", "requirements.lock"):
         shutil.copy(ROOT / f, tmp_path)
     shutil.copy(ROOT / ".sdlc.yaml", tmp_path)
     (tmp_path / ".venv-suite").symlink_to(VENV)

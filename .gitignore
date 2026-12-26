@@ -8,3 +8,4 @@ dist/
 resultats.xml
 .venv-suite/
 rapport-tests.json
+client_secret*.json

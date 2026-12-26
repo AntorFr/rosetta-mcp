@@ -62,6 +62,7 @@ from ._common import (
     bridge_resolve,
     dig,
     enrol_page,
+    google_client,
     http_client,
     new_server,
     open_private,
@@ -124,18 +125,7 @@ def _user_file(sub: str) -> str:
 
 def _oauth_client() -> dict | str:
     """client_id/client_secret of the Google OAuth app (client_secret.json)."""
-    path = os.path.join(_data_dir(), "client_secret.json")
-    try:
-        with open(path) as f:
-            raw = json.load(f)
-    except FileNotFoundError:
-        return f"configuration Google absente ({path}) : l'addon n'est pas provisionné."
-    except Exception as exc:
-        return f"client_secret.json illisible : {exc}"
-    conf = raw.get("web") or raw.get("installed") or raw
-    if not conf.get("client_id") or not conf.get("client_secret"):
-        return "client_secret.json invalide : client_id/client_secret manquants."
-    return {"client_id": conf["client_id"], "client_secret": conf["client_secret"]}
+    return google_client(os.path.join(_data_dir(), "client_secret.json"))
 
 
 def _current_sub() -> str | None:

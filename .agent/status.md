@@ -1,6 +1,10 @@
 # État — rosetta-mcp
 
-## Dernière feature assemblée : `rosetta-dependances`
+## Dernière feature assemblée : `rosetta-youtube-essai` (epic `rosetta-youtube`)
+- Commande d'essai `scripts/essai_youtube.py` (hors image) : Google ouvre-t-il l'export de l'historique YouTube ? Trois fins, mode d'emploi et console Google dans README (« YouTube: the history trial »), décisions dans ARCHITECTURE.md › AD-essai-1 à 6. Prouvée contre `tests/google_simule.py` seulement, jamais contre Google.
+- Reste : le passage réel avec le compte de l'opérateur (P-7), dont le dernier bloc se colle dans la discussion de l'epic `rosetta-youtube` (magasin de la chaîne) ; le verdict s'écrit ensuite dans ARCHITECTURE.md (AD-11, AD-12, AD-14), avant de concevoir l'historique ; les playlists n'attendent pas. L'addon `youtube` n'existe pas encore.
+
+## Avant : `rosetta-dependances`
 - Dépendances de production figées dans `requirements.lock` (`uv pip compile … --universal --generate-hashes`, l'image installe `--require-hashes` puis `--no-deps .`) ; `yt-dlp` figé comme le reste (R-3, option B, `accepted`) ; comment monter : README (Development). Addons portés sur mcp 2.x (`MCPServer`, options de transport données par `main._build_mounts`) ; `tests/surface.json` inchangé.
 - Rosetta refuse elle-même en 413 un corps d'addon de plus de 4 Mio (`RequestBodyLimitMiddleware`, `auth.py`, avant le jeton ; `/git/`, `/health`, `/.well-known/` exemptés). Ticket d'inscription google et withings : identifiant encodé (le point passe), nonce signé à usage unique (`state_nonces.json`, docs/donnees.md) ; un ancien ticket est refusé.
 - Reste : rien d'ouvert. Le lock se régénère à la main avec uv (hors dépôt) ; pas de mise à jour automatique (hors tranche).
@@ -14,6 +18,8 @@
 - Reste : rien pour cette feature.
 
 ## Pièges encore vrais
+- L'essai ne révoque jamais son accord : révoquer un jeton retire l'accès de tout le projet Google, donc Gmail et l'agenda (AD-9, AD-essai-2).
+- Les tests de l'essai écoutent sur `127.0.0.1:8714` : le port doit être libre.
 - Changer les dépendances de `pyproject.toml` sans régénérer `requirements.lock` : `tests/test_dependances.py` échoue et l'image ne s'installe pas.
 - `geocode` ne doit pas demander le téléphone : ses champs sont Pro, y ajouter le champ le ferait facturer au palier Enterprise.
 - Après un changement de description d'outil, régénérer `tests/surface.json` (`python tests/test_surface.py --write`).
