@@ -1,6 +1,7 @@
 """Google's side of a YouTube activity export: consent, tokens, the export job, its archive.
 
 Data Portability API with a grant held in memory only (AD-essai-2 to AD-essai-5).
+The `youtube` addon takes its consent address, code exchange and renewal here (AD-playlists-1).
 Nothing here prints, writes to disk or revokes: at Google, revoking a token withdraws
 the whole project's access for that account, hence Gmail and Calendar too (AD-9).
 """
@@ -40,7 +41,12 @@ _open_browser = webbrowser.open
 
 
 class Unreachable(Exception):
-    """A network failure or a passing failure of Google: worth asking again. Carries no text."""
+    """A network failure or a passing failure of Google: worth asking again. Carries no text,
+    only the status Google answered, None when it did not answer."""
+
+    def __init__(self, status: int | None = None) -> None:
+        super().__init__()
+        self.status = status
 
 
 class GoogleError(Exception):
@@ -92,7 +98,7 @@ async def _call(method: str, url: str, **kwargs) -> dict:
     except httpx.HTTPError:
         raise Unreachable from None
     if response.status_code >= 500 or response.status_code == 408:
-        raise Unreachable
+        raise Unreachable(response.status_code)
     try:
         data = response.json()
     except ValueError:
@@ -100,7 +106,7 @@ async def _call(method: str, url: str, **kwargs) -> dict:
     if response.status_code != 200:
         raise GoogleError.read(response.status_code, data)
     if not isinstance(data, dict):
-        raise Unreachable
+        raise Unreachable(response.status_code)
     return data
 
 
@@ -114,13 +120,15 @@ def pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
-def consent_url(client_id: str, redirect_uri: str, state: str, challenge: str) -> str:
-    # One scope only, and never `include_granted_scopes`: Google forbids mixing this one with others (AD-8).
-    return AUTH_URL + "?" + urlencode({
-        "client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code", "scope": SCOPE,
+def consent_url(client_id: str, redirect_uri: str, state: str, challenge: str | None = None, *, scope: str = SCOPE) -> str:
+    # One scope only, and never `include_granted_scopes`: Google forbids mixing the history's with others (AD-8).
+    params = {
+        "client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code", "scope": scope,
         "access_type": "offline", "prompt": "consent", "state": state,
-        "code_challenge": challenge, "code_challenge_method": "S256",
-    })
+    }
+    if challenge:
+        params |= {"code_challenge": challenge, "code_challenge_method": "S256"}
+    return AUTH_URL + "?" + urlencode(params)
 
 
 @dataclass
@@ -157,15 +165,18 @@ def _lifetime(data: dict) -> float:
         return 3600.0
 
 
-async def exchange_code(client: dict, code: str, verifier: str, redirect_uri: str) -> Grant:
-    data = await _call("POST", TOKEN_URL, data={
-        "grant_type": "authorization_code", "code": code, "code_verifier": verifier, "redirect_uri": redirect_uri,
+async def exchange_code(client: dict, code: str, verifier: str | None, redirect_uri: str, *, scope: str = SCOPE) -> Grant:
+    form = {
+        "grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri,
         "client_id": client["client_id"], "client_secret": client["client_secret"],
-    })
+    }
+    if verifier:
+        form["code_verifier"] = verifier
+    data = await _call("POST", TOKEN_URL, data=form)
     if not data.get("access_token"):
         raise GoogleError(200, "réponse sans jeton d'accès")
     # An answer that names no scope granted what was asked.
-    scopes = frozenset(str(data["scope"]).split()) if "scope" in data else frozenset({SCOPE})
+    scopes = frozenset(str(data["scope"]).split()) if "scope" in data else frozenset({scope})
     refresh = data.get("refresh_token")
     return Grant(client, str(data["access_token"]), str(refresh) if refresh else None, _now() + _lifetime(data), scopes)
 

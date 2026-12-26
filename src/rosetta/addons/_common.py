@@ -147,6 +147,37 @@ def bridge_resolve(data_dir: str, sub: str) -> str | None:
     return _bridge_load(data_dir).get(sub)
 
 
+def bridged_subject(data_dir: str, path_of) -> str | None:
+    """The calling user's store key, with the identity bridge (google, youtube), or None.
+
+    `path_of(subject)` is the addon's record of that subject. The store is keyed on the
+    username - `preferred_username`, the same value as the Remote-User header used at
+    enrolment - because that is all enrolment ever learns. NFC to match its normalization.
+    """
+    claims = current_claims.get()
+    if not claims:
+        return None
+    sub = str(claims.get("sub") or "")
+    username = claims.get("preferred_username")
+    if username:
+        username = unicodedata.normalize("NFC", str(username))
+        # This verified token attests both identities at once: teach the
+        # bridge, so a delegation token (Tessera, hour H) that only carries
+        # the opaque subject still resolves the same credential below.
+        bridge_learn(data_dir, sub, username)
+        return username
+    if not sub:
+        return None
+    # No username claim (delegation token, or a client without the profile
+    # scope): the credential may be filed under the subject itself, else the
+    # bridge knows which username it was last seen next to. The bare sub is
+    # the last resort, so the "not enrolled" error still names the caller.
+    sub = unicodedata.normalize("NFC", sub)
+    if os.path.exists(path_of(sub)):
+        return sub
+    return bridge_resolve(data_dir, sub) or sub
+
+
 def new_server(name: str) -> MCPServer:
     """An MCPServer for hub mounting. The transport options (stateless streamable
     HTTP at the mount root, no DNS-rebinding protection) are given by the hub to
@@ -373,11 +404,17 @@ def consume_state(state: str, key: bytes, data_dir: str) -> bool:
         return True
 
 
-def state_codec(data_dir):
+def state_codec(data_dir, half: str | None = None):
     """`(sign, verify, consume)` d'un addon ; `data_dir` est appelé à chaque usage (l'addon
-    garde son propre `_data_dir`, que les tests redirigent)."""
+    garde son propre `_data_dir`, que les tests redirigent). Avec `half`, la clé est dérivée
+    de `state.key` et de ce nom : le ticket d'une moitié ne vaut rien pour l'autre
+    (AD-playlists-1)."""
+    def key() -> bytes:
+        base = state_key(data_dir())
+        return base if half is None else hmac.new(base, half.encode(), hashlib.sha256).digest()
+
     return (
-        lambda sub: sign_state(sub, state_key(data_dir())),
-        lambda state: verify_state(state, state_key(data_dir())),
-        lambda state: consume_state(state, state_key(data_dir()), data_dir()),
+        lambda sub: sign_state(sub, key()),
+        lambda state: verify_state(state, key()),
+        lambda state: consume_state(state, key(), data_dir()),
     )

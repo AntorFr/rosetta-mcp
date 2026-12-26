@@ -77,6 +77,11 @@
       "WITHINGS_CLIENT_ID",
       "WITHINGS_CLIENT_SECRET"
     ],
+    "addons/youtube.py": [
+      "ROSETTA_EXTERNAL_URL",
+      "ROSETTA_YOUTUBE_DATA",
+      "TZ"
+    ],
     "auth.py": [
       "ROSETTA_AUDIENCE",
       "ROSETTA_AUTH",
@@ -139,6 +144,9 @@
       "withings": {
         "detail": "missing env: WITHINGS_CLIENT_ID, WITHINGS_CLIENT_SECRET",
         "state": "degraded"
+      },
+      "youtube": {
+        "state": "ok"
       }
     },
     "keys": {
@@ -303,6 +311,27 @@
           "/callback",
           "/enroll"
         ]
+      },
+      "youtube": {
+        "extra_routes": [
+          {
+            "methods": [
+              "GET"
+            ],
+            "path": "/youtube/callback"
+          },
+          {
+            "methods": [
+              "GET"
+            ],
+            "path": "/youtube/enroll"
+          }
+        ],
+        "identity": "user",
+        "open_paths": [
+          "/callback",
+          "/enroll"
+        ]
       }
     },
     "mounts": [
@@ -319,7 +348,8 @@
       "/trace",
       "/transit",
       "/verbatim",
-      "/withings"
+      "/withings",
+      "/youtube"
     ],
     "open_prefixes": [
       "/github/callback",
@@ -328,7 +358,9 @@
       "/google/enroll",
       "/quotas/enroll",
       "/withings/callback",
-      "/withings/enroll"
+      "/withings/enroll",
+      "/youtube/callback",
+      "/youtube/enroll"
     ],
     "routes": [
       {
@@ -434,6 +466,20 @@
           "HEAD"
         ],
         "path": "/withings/enroll"
+      },
+      {
+        "methods": [
+          "GET",
+          "HEAD"
+        ],
+        "path": "/youtube/callback"
+      },
+      {
+        "methods": [
+          "GET",
+          "HEAD"
+        ],
+        "path": "/youtube/enroll"
       }
     ],
     "user_only_prefixes": [
@@ -441,7 +487,8 @@
       "/git",
       "/github",
       "/google",
-      "/withings"
+      "/withings",
+      "/youtube"
     ]
   },
   "tools": {
@@ -2390,6 +2437,23 @@
           "type": "object"
         },
         "name": "withings_workouts"
+      }
+    ],
+    "youtube": [
+      {
+        "description": "Liste les playlists YouTube de la personne qui demande : identifiant, titre,\nvisibilité (`private`, `unlisted`, `public`), nombre de vidéos.\n\n« À regarder plus tard » n'y figure pas : YouTube ferme cette liste aux applications,\nelle ne se consulte et ne se modifie que dans YouTube.\n\npage : vide pour la première page (50 playlists au plus). Quand la réponse porte un\n`next_page` non nul, le repasser ici pour avoir la suite ; `total` dit leur nombre.",
+        "inputSchema": {
+          "properties": {
+            "page": {
+              "default": "",
+              "title": "Page",
+              "type": "string"
+            }
+          },
+          "title": "playlist_listArguments",
+          "type": "object"
+        },
+        "name": "playlist_list"
       }
     ]
   }
