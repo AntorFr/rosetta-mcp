@@ -581,8 +581,9 @@ wherever it runs best). (1) The suite is declared in `.sdlc.yaml` (`tests:` — 
 pytest alone measured 70 s on a pod, the whole command 4 min 21 s with a cold virtualenv; `delai` covers the latter). Two optional fields
 complete it: `local` (the local level, equal to `commande`: 1092 tests, the slowest 3.5 s, no
 slow class to exclude) and `rejouer` (`scripts/rejouer.sh {tests}`, which replays only the
-named tests, same JUnit report, no lint or coverage, error on an unknown name). The script is what
-`docker-publish.yml` ran before and nothing else: build a virtualenv, `pip install -e .[dev]`,
+named tests, same JUnit report, no lint or coverage, error on an unknown name). The script
+builds a virtualenv, installs `requirements.lock` (`--require-hashes`, as the image does), then
+`pip install -e .[dev]`, which only adds Rosetta and the test tools (AD-rouge-rosetta-mcp-1-1), and plays
 `ruff check .`, `pytest --cov --junitxml=resultats.xml`; the coverage floor of AD-outillage-2
 stays in `pyproject.toml` and still fails the run. (2) `attester --publier` plays it on an
 extraction of the commit and posts the `tests-complets` status; it runs from a workstation or a
@@ -616,7 +617,8 @@ requirements.lock`; the command is written at the head of the file). The `Docker
 stage installs `pip install --no-cache-dir --require-hashes -r requirements.lock`, then
 `pip install --no-cache-dir --no-deps .` for Rosetta itself: two builds of one commit install
 the same files, and a version or a file nobody locked fails the build instead of entering it. The
-`dev` extra is not locked (the tests are not what holds the credentials). `pyproject.toml` keeps
+`dev` extra is not locked (the tests are not what holds the credentials), but the suite plays on the
+locked production versions (AD-rouge-rosetta-mcp-1-1). `pyproject.toml` keeps
 floors (`>=`) for the direct dependencies, raised to the locked versions, and loses the `mcp<2`
 cap. A test (`tests/test_dependances.py`, offline) reads the files: every line of the lock is an
 exact `==` with a hash; every direct dependency of `pyproject.toml` is in the lock at a version
@@ -625,6 +627,19 @@ never `pip install .` alone. Rejected: `pip freeze` (no hashes, the build platfo
 resolution); pinning `==` in `pyproject.toml` only (transitive dependencies stay free, which is
 the hole); a lock tool added to the image (the lock is generated at the workstation, the image
 only reads it).
+
+### AD-rouge-rosetta-mcp-1-1 — The suite plays on the versions of the lock, the ones the image ships
+`scripts/suite-attestee.sh`, and `scripts/rejouer.sh` when it creates `.venv-suite`, run
+`pip install --require-hashes -r requirements.lock` before `pip install -e .[dev]`: the floors of
+`pyproject.toml` are then already satisfied, and pip replaces nothing. On a `.venv-suite` it
+reuses, `rejouer.sh` runs the first command alone (half a second when nothing changed), so a
+virtualenv older than the lock is brought back to it; it does not reinstall Rosetta there. Before
+this, the floors let each run take the latest release: `mcp` 2.4.1 dropped the `title` keys from the
+tool schemas and `tests/surface.json` turned red on an unchanged commit, while the image still
+shipped 2.3.0. A dependency now changes in the suite and in the image by the same commit, the one
+that regenerates the lock. Rejected: rewriting `tests/surface.json` for `mcp` 2.4.1 (the proof would
+describe a surface the image does not serve, until the next release); capping versions in
+`pyproject.toml` (transitive dependencies stay free).
 
 ### AD-dependances-2 — Bumping is a deliberate act, written in the docs
 To bump: regenerate the lock with the command above (`-P <name>` for one package, no flag for
