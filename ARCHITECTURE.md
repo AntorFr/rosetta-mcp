@@ -415,11 +415,13 @@ The delay announced is from `exportTime`, given by Google, to the reading that f
 ### AD-essai-4 — The verdict, and what each ending means
 Binds: B-19, AD-14, AD-15. Prevents: a technical failure read as Google's refusal, which would close the history half.
 Rule: three endings, in the last block printed, and as exit code.
+
 | Ending | Code | When |
 |---|---|---|
 | `ACCÈS OUVERT` | 0 | the export is complete, **even if the archive cannot be read**: its format is then said (HTML, too large, unknown) with its size |
 | `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope: an `error` in the consent's answer other than the person's own "no", a refusal of the token exchange on the scope or the application, a `PERMISSION_DENIED` at the request |
 | `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit, host unexpected |
+
 `access_denied` is undecided, because Google returns the same code whether the person declines or the application is blocked: the command asks which, and says to run it again.
 Google's words (`error`, `error_description`, `message`, `status`) are printed as received, control characters removed, 500 characters at most.
 Any unexpected failure prints its kind and the step, never the exception's text nor a trace: they may hold a signed address or a code.
