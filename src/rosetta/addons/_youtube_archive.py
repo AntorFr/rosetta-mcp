@@ -35,6 +35,10 @@ UNEXPECTED = "valeur inattendue"
 NOT_SHOWN = "valeur non montrée"
 # Typographic forms NFKC leaves apart: a name must be found again whichever one it is written with.
 _APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
+# Names of the services: always shown, and no text to look for in a value (AD-essai-5).
+_SERVICES = frozenset({"youtube", "youtubemusic"})
+# Folded length from which another record's title or channel is also looked for inside a value.
+_LONG_TEXT = 10
 _PLAIN_NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 # With or without a scheme: any dotted name ending like a domain (whatever its extension), an IP, a query string.
 _ADDRESS = re.compile(
@@ -317,6 +321,16 @@ def _own_texts(record: dict, rest: str) -> list[str]:
     return [folded for text in texts if isinstance(text, str) and (folded := _fold(text))]
 
 
+def _names(records: Iterable[dict]) -> tuple[set[str], list[str]]:
+    """The titles and channel names of every record, folded, and those long enough to be looked for inside a value."""
+    names: set[str] = set()
+    for record in records:
+        # The description stays a matter for its own record: only the title and the channels name a video.
+        names.update(_own_texts({"subtitles": record.get("subtitles")}, _label(record.get("title"))[1]))
+    names -= _SERVICES
+    return names, [name for name in names if len(name) >= _LONG_TEXT]
+
+
 def _when(value: object) -> datetime | None:
     if not isinstance(value, str):
         return None
@@ -338,17 +352,32 @@ def _shown(value: str) -> str:
 # --- the summary -------------------------------------------------------------
 
 
-def _believed(records: Iterable[dict]) -> dict[str, dict[str, bool]]:
-    """Per closed field, each value and whether it ever appears apart from its record's own text."""
+def _believed(records: list[dict]) -> dict[str, dict[str, bool]]:
+    """Per closed field, each value and whether it may be shown.
+
+    It may if it appears at least once apart from its record's own text, and neither is nor
+    holds the title or a channel name of any record. The services' names always may.
+    """
+    names, long_names = _names(records)
     seen: dict[str, dict[str, bool]] = {name: {} for name in CLOSED_FIELDS}
+    foreign: dict[str, bool] = {}  # value -> it is, or holds, the title or a channel name of some record
     for record in records:
         texts = _own_texts(record, _label(record.get("title"))[1])
         for name in CLOSED_FIELDS:
             for value in _closed_values(record, name):
                 if value is None or seen[name].get(value):
                     continue
+                # Past the limit the field shows no value: spare the search through every name.
+                if len(seen[name]) > MAX_DISTINCT_VALUES:
+                    seen[name][value] = False
+                    continue
                 folded = _fold(value)
-                seen[name][value] = not any(folded in text or text in folded for text in texts)
+                if value not in foreign:
+                    foreign[value] = folded not in _SERVICES and (
+                        folded in names or any(long_name in folded for long_name in long_names))
+                seen[name][value] = folded in _SERVICES or not (
+                    foreign[value]
+                    or any(folded in text or (text in folded and text not in _SERVICES) for text in texts))
     return seen
 
 
