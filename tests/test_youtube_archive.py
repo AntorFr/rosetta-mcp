@@ -299,3 +299,46 @@ def test_champ_ferme_portant_une_adresse_sans_schema_hors_extensions_courantes_e
 
     assert valeur not in text
     assert "valeur inattendue" in text
+
+
+@pytest.mark.parametrize("valeur", [
+    "192.0.2.7",
+    "[2001:db8::1]/video",
+    "exemple.xn--p1ai/zzz",
+    "regarder?v=zzz",
+])
+def test_champ_ferme_portant_une_ip_ou_un_parametre_est_masque(valeur):
+    text = resume(activity_json([un_enregistrement(header=valeur)])).text()
+
+    assert valeur not in text
+    assert "valeur inattendue" in text
+
+
+@pytest.mark.parametrize(("langue", "attendus"), [
+    ("fr", ("YouTube Music", "Historique des vidéos regardées", "Activité sur le Web et les applications",
+            "Provenant des annonces Google")),
+    ("en", ("YouTube Music", "YouTube watch history", "Web & App Activity", "From Google Ads")),
+])
+def test_valeurs_fermees_de_google_restent_affichees(langue, attendus):
+    """La reconnaissance d'adresse, large, ne doit pas masquer les valeurs attendues."""
+    text = resume(archive(langue)).text()
+
+    for attendu in attendus:
+        assert attendu in text, attendu
+    assert "valeur inattendue" not in text
+
+
+@pytest.mark.parametrize("titre", ["Vous avez regardé Secrète", "Watched Secrète", "Vous avez survolé Secrète"])
+def test_champ_ferme_portant_le_titre_entier_est_masque(titre):
+    text = resume(activity_json([un_enregistrement(titre, header=titre)])).text()
+
+    assert "Secrète" not in text
+
+
+def test_libelle_a_apostrophe_typographique_et_espace_insecable_reconnu():
+    items = [un_enregistrement("Vous n’avez pas aimé Secrète"), un_enregistrement("Vous\u00a0avez\u202faimé Secrète")]
+    summary = resume(activity_json(items))
+
+    assert {(c.label, c.kind, c.language) for c in summary.combinations} == {
+        ("Vous n'avez pas aimé", "disliked", "fr"), ("Vous avez aimé", "liked", "fr")}
+    assert "Secrète" not in summary.text()
