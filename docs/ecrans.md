@@ -46,7 +46,7 @@ Mock-up: `docs/maquettes/accord-youtube.html`. The page shows no video title and
 
 How each state is reached, and what identifies it. "Half" is the one of the return address Google called, whatever the ticket says; « Recommencer » leads
 to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the playlists, `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll` for the history. Above the title the card always says « Rosetta · YouTube », the browser tab « rosetta — YouTube ».
-*date* is written « 24 juin 2027 » (« 1er juillet 2027 »), in the house time zone. *code* is Google's own (« server_error »), or « HTTP 503 », « injoignable », « sans_jeton ».
+*date* is written « 24 juin 2027 » (« 1er juillet 2027 »), in the house time zone. *code* is Google's own (« server_error »), or « HTTP 503 », « injoignable », « sans_jeton », « inconnu ».
 
 | State | Name in the stub | Glyph | Reached when | HTTP |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the
 | duration "once" chosen | `duree` | ⏳ | history only: Google lists the access asked but gives no lasting token; never `sans_jeton` for this half | 400 |
 | refused or box left unticked | `refus` | ✋ | the person declined, or Google's answer does not list the access asked (box left unticked) | 400 |
 | link expired or already used | `expire` | ⏳ | the return bears a ticket that is absent, altered, over ten minutes old, already presented, or of the other half | 400 |
-| Google fails | `erreur` | 🛑 | Google returns another error (its code; `HTTP <status>` when the answer has no readable code, or one that is not made of 40 lower-case letters, digits or `_` at most), does not answer (`injoignable`), or, for the playlists, lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
+| Google fails | `erreur` | 🛑 | Google returns another error (its code; when it has none that is made of 40 lower-case letters, digits or `_` at most: `HTTP <status>` if Google answered the hub, `inconnu` if the code came through the browser's return), does not answer (`injoignable`), or, for the playlists, lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
 | return started by another person | `autre` | 🚪 | the person signed in is not the one who started | 403 |
 | addon not provisioned | `absente` | 🧩 | the client file is absent or unreadable, at the start or on return | 500 |
 

@@ -438,7 +438,7 @@ youtube.com), `accessNotConfigured` or `SERVICE_DISABLED` ("non provisionné": t
 ### AD-playlists-3 — E-1 is a table of states, and the stub hub opens each one
 Binds: E-1, the stub. Prevents: a page state nobody can look at, and a test door in the image.
 Rule: the states of E-1 (glyph, title, text, HTTP status, link or not) are one table in `youtube.py`, rendered by `enrol_page` without a new style (the link keeps the card's text colour, `color:inherit`, readable in dark); the two states only the history provokes are in it from now on, and
-the next slice calls them. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most, otherwise `HTTP <status>`; the two codes of the addon's own are in `docs/ecrans.md`.
+the next slice calls them. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most; what is shown otherwise, and the codes of the addon's own, are in `docs/ecrans.md`.
 `tests/hub_youtube_bouchon.py <port>` starts the real hub, its token check included, with the fake Google (AD-essai-6) behind the addon, and adds outside the hub's code:
 `/bouchon`, a page listing everything below; `/bouchon/etats/<name>`, each state of E-1 rendered by the addon's own function, `<name>` being given in `docs/ecrans.md`; a local consent page (accept, decline, fail) to which the
 enrolment redirects; two invented holders, chosen for the browser at `/bouchon/qui/<name>` (which sets the `Remote-User` the SSO would set), and for each a token, plus a token bearing only
