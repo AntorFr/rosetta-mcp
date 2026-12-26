@@ -349,8 +349,8 @@ token nor archive, and never prints a view: no title, channel, video or archive 
 the fields present; the values of the closed fields (`header`, `products`, `activityControls`, the names in `details`); the kind of
 address, taken from a closed list (`watch`, `shorts`, `playlist`, `channel`, `post`, search, YouTube Music, none, other), never the address; and the label
 that opens the title, taken from a closed list of the French and English ones (watched, liked, searched for, subscribed, listened, visited…). A
-title that opens with none of them is only counted, as "unknown label": if these are many, the list is completed and the trial run again. Counts are given per
-combination of these four, however rare, so that a like never hides among the views.
+title that opens with none of them is only counted, as "unknown label": if these are many, the list is completed and the trial run again. The names of the fields are counted over the whole
+archive; the other counts are given per combination of closed values, kind of address and label, however rare, so that a like never hides among the views.
 The number of views is an estimate by a rule the command states (a video address, no ad detail): the exact rule of AD-12 is drawn from this
 output. Interrupted, it has lost its grant: it has printed the job's number as soon as it had it, and started again with that number and a new
 grant it follows the same export; if Google does not allow it, it says when a new one can be asked (24 hours). Fixtures of the suite are invented, on the observed shape.
@@ -418,9 +418,9 @@ Rule: three endings, in the last block printed, and as exit code.
 
 | Ending | Code | When |
 |---|---|---|
-| `ACCÈS OUVERT` | 0 | the export is complete, **even if the archive cannot be read**: its format is then said (HTML, too large, unknown) with its size |
-| `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope: an `error` in the consent's answer other than the person's own "no", a refusal of the token exchange on the scope or the application, a `PERMISSION_DENIED` at the request |
-| `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit, host unexpected |
+| `ACCÈS OUVERT` | 0 | the export is complete, **even if the archive cannot be received or read**: the reason is then said (HTML, too large, unknown, storage host unexpected or redirecting, addresses expired), with the size when known |
+| `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope: an `error` in the consent's answer other than the person's own "no", a refusal of the token exchange on the scope or the application (`invalid_scope`, `unauthorized_client`…), a `PERMISSION_DENIED` at the request whose reason is none of those of the next line |
+| `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit; and an oversight in the console, which the command names with the step of `README.md` to redo: API not enabled (`SERVICE_DISABLED`), scope missing from the token (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`), `invalid_client`, `redirect_uri_mismatch` |
 
 `access_denied` is undecided, because Google returns the same code whether the person declines or the application is blocked: the command asks which, and says to run it again.
 Google's words (`error`, `error_description`, `message`, `status`) are printed as received, control characters removed, 500 characters at most.
@@ -429,12 +429,13 @@ Output is in French, for the operator, like the messages of the addons; its last
 
 ### AD-essai-5 — Reading the archive without showing it
 Binds: AD-12, AD-14, B-18. Prevents: a view leaking through a field believed closed, and a booby-trapped or huge archive.
-Rule: in memory only, from Google's storage (`https`, host `storage.googleapis.com`, no redirect followed; another host: undecided, the host alone is named). Limits: 200 MiB received and 512 MiB expanded, over all the addresses of one export,
+Rule: in memory only, from Google's storage (`https`, host `storage.googleapis.com`, no redirect followed; another host or a redirect: the archive is not received, the ending stays open by AD-essai-4, the host alone is named). Limits: 200 MiB received and 512 MiB expanded, over all the addresses of one export,
 counted while reading and never from the sizes the archive declares. Shape recognised by content: ZIP, or JSON alone. The name of the activity file is not documented and may be translated: every JSON member that is a list
 of objects bearing `time` is an activity file; the others are counted by extension only, their names never printed, and not opened beyond that test.
-Printed: the count per extension; per field name, how many records bear it (`subtitles` and `details` with their sub-fields); then one line per combination of the four of AD-14 with its count, largest first; then the estimate, by AD-14's rule (`watch` or `shorts` address, no `details`), the rule being written beside it,
+Printed: the count per extension; per field name, how many records bear it (`subtitles` and `details` with their sub-fields); then one line per combination (values of the four closed fields, kind of address, label with its language) with its count, largest first; then the estimate, by AD-14's rule (`watch` or `shorts` address, no `details`), the rule being written beside it,
 and the oldest date among those. Records without a readable `time` are counted.
-A "closed" field is only believed so within limits: a value longer than 60 characters, holding an address, or equal to the record's title or to the name of a `subtitles` is replaced by "unexpected value"; a field with more than 30 distinct values shows their number and none of them.
+A "closed" field is only believed so within limits. A value is replaced by "unexpected value" if it is longer than 60 characters, holds an address, or never appears apart from the record's own text: for every record bearing it,
+it is found in the title, the `description` or the name of a `subtitles`, or it contains one of them (the title being taken without its label; case and spaces ignored). So `YouTube` stays shown although some titles hold the word, and the name of a video or a channel does not. A field with more than 30 distinct values shows their number and none of them.
 A field name not in Google's schema is shown under "unknown fields" if it is made of 40 letters, digits, `_` or `-` at most, otherwise only counted.
 Labels: a closed list in the code, French and English, each with its kind (watched, liked, disliked, searched, subscribed, listened, visited, commented, voted, shared, played, saved) and its language; compared at the head of the title after normalising Unicode and non-breaking spaces, ignoring case, on a whole word,
 the longest first. What is printed is the list's text, never the title's.
