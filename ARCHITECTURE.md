@@ -381,6 +381,67 @@ Binds: B-14, B-18. Prevents: a delegated token (opaque subject only) seeing "no 
 Rule: the subject is resolved as in `google` (AD-doc-6, whose "only `google` is wired" this extends), by one helper in `_common.py` used by both; the
 bridge file is the addon's own.
 
+### AD-essai-1 — Where the trial's code lives
+Binds: AD-9, AD-14, `scripts/`, `src/rosetta/addons/`. Prevents: a trial thrown away, then its reading of the archive written a second time for the history.
+Rule: the command is `scripts/essai_youtube.py`: it holds the conversation with the operator and nothing else, and is not in the image. What the next
+tranches reuse is in the package: `_youtube_export.py` (consent address, code and token exchange, export requested, followed, retried, archive downloaded)
+and `_youtube_archive.py` (bounded reading of the archive, counts without content), both with the `_` prefix that the discovery ignores. The reading of a Google
+client file moves from `google.py` to `_common.py`, taking the path as argument; `google` calls it and its messages do not change (AD-5).
+No environment variable, no route, no addon, no dependency is added: `tests/surface.json` does not move.
+Rejected: a module of the package run with `python -m` (it would put an operator's one-off command in the image).
+
+### AD-essai-2 — The consent comes back to the workstation
+Binds: AD-9, P-7. Prevents: another page or program of the workstation slipping in its own answer, and a command that waits for ever.
+Rule: return address `http://localhost:8714/`, listened to on `127.0.0.1` only, for the time of one answer; port already taken: the command says so and stops before
+opening Google. Authorization code with PKCE (S256) and a random `state`; an answer without that `state` gets a 400 and does not end the wait. Asked: the single scope of the history,
+`access_type=offline`, `prompt=consent`, never `include_granted_scopes`. The command opens the browser and also prints the address, for a browser that does not open.
+The browser receives one plain sentence in French, "Réponse reçue. Retournez au terminal." : not a screen, so not E-1.
+Without an answer after 15 minutes, the command stops as undecided and says: if Google showed a refusal on its own page, its words are the verdict to report (Google does not
+always send the browser back).
+The access token lasts one hour and the wait may be longer: it is renewed from the refresh token, both in memory only.
+**The command never revokes its grant**, nor calls `resetAuthorization`: at Google, revoking a token withdraws the whole project's access for that account, hence Gmail and Calendar too (AD-9).
+The grant is lost with the process and ends by itself after the 30 days chosen.
+
+### AD-essai-3 — Following the export
+Binds: AD-14, P-7. Prevents: a day lost to a cut, a short network failure or a slow archive.
+Rule: `portabilityArchive:initiate` for `myactivity.youtube` without a start; the job's number, the time of the request and the exact command that resumes it (`--export <number>`) are printed as soon as Google
+answers. The state is read every 5 minutes during the first hour, then every 15; each reading prints one line (time, time elapsed). A network failure or a 5xx is said in one line and the wait goes on;
+it never ends the command. `FAILED`: asked again at Google up to three times (AD-11's limit), each new number printed; then undecided.
+Google already has an export of less than 24 hours (429 `RESOURCE_EXHAUSTED` or `FAILED_PRECONDITION`, its documentation says both): the command prints the previous number and the time after which a new one may be asked,
+both taken from the error's details (`previous_job_ids`, `timestamp_after_24hrs`), and the command that resumes. Details absent: 24 hours from now at the latest.
+Resumed with `--export`: nothing is requested; if Google refuses that number to the new grant, the command says so in Google's words and gives the time for a new request, 24 hours from now at the latest (the first run printed the exact one).
+The delay announced is from `exportTime`, given by Google, to the reading that found it complete; resumed, it is announced as "at most".
+
+### AD-essai-4 — The verdict, and what each ending means
+Binds: B-19, AD-14, AD-15. Prevents: a technical failure read as Google's refusal, which would close the history half.
+Rule: three endings, in the last block printed, and as exit code.
+| Ending | Code | When |
+|---|---|---|
+| `ACCÈS OUVERT` | 0 | the export is complete, **even if the archive cannot be read**: its format is then said (HTML, too large, unknown) with its size |
+| `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope: an `error` in the consent's answer other than the person's own "no", a refusal of the token exchange on the scope or the application, a `PERMISSION_DENIED` at the request |
+| `SANS VERDICT` | 2 | everything else: client file missing or invalid, `access_denied`, consent given without the history box, no answer, export failed after its retries, resumption refused, 24-hour limit, host unexpected |
+`access_denied` is undecided, because Google returns the same code whether the person declines or the application is blocked: the command asks which, and says to run it again.
+Google's words (`error`, `error_description`, `message`, `status`) are printed as received, control characters removed, 500 characters at most.
+Any unexpected failure prints its kind and the step, never the exception's text nor a trace: they may hold a signed address or a code.
+Output is in French, for the operator, like the messages of the addons; its last block is made to be copied as it is into the discussion.
+
+### AD-essai-5 — Reading the archive without showing it
+Binds: AD-12, AD-14, B-18. Prevents: a view leaking through a field believed closed, and a booby-trapped or huge archive.
+Rule: in memory only, from Google's storage (`https`, host `storage.googleapis.com`, no redirect followed; another host: undecided, the host alone is named). Limits: 200 MiB received and 512 MiB expanded, over all the addresses of one export,
+counted while reading and never from the sizes the archive declares. Shape recognised by content: ZIP, or JSON alone. The name of the activity file is not documented and may be translated: every JSON member that is a list
+of objects bearing `time` is an activity file; the others are counted by extension only, their names never printed, and not opened beyond that test.
+Printed: the count per extension; per field name, how many records bear it (`subtitles` and `details` with their sub-fields); then one line per combination of the four of AD-14 with its count, largest first; then the estimate, by AD-14's rule (`watch` or `shorts` address, no `details`), the rule being written beside it,
+and the oldest date among those. Records without a readable `time` are counted.
+A "closed" field is only believed so within limits: a value longer than 60 characters, holding an address, or equal to the record's title or to the name of a `subtitles` is replaced by "unexpected value"; a field with more than 30 distinct values shows their number and none of them.
+A field name not in Google's schema is shown under "unknown fields" if it is made of 40 letters, digits, `_` or `-` at most, otherwise only counted.
+Labels: a closed list in the code, French and English, each with its kind (watched, liked, disliked, searched, subscribed, listened, visited, commented, voted, shared, played, saved) and its language; compared at the head of the title after normalising Unicode and non-breaking spaces, ignoring case, on a whole word,
+the longest first. What is printed is the list's text, never the title's.
+
+### AD-essai-6 — The fake Google of the suite
+Binds: the stub of the `youtube` section; all its tranches. Prevents: one fake per tranche.
+Rule: `tests/google_simule.py`, one object with its own clock: consent (accepted, refused, without the box, blocked), token, `initiate`, state, retry, storage. It answers through `httpx.MockTransport`; the command is run whole, its transport, its clock, its wait and the opening of the browser being the only things replaced,
+through module-level hooks as elsewhere in the package. No option nor variable of the command points it at another Google. Archives are built by `tests/archives_youtube.py`, from invented records, in French and in English.
+
 ### Interfaces of `youtube`
 
 Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`, `from` and `to` both included.
@@ -395,6 +456,25 @@ Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling
 | `video_search` | words | videos: address, title, channel, date |
 | `history_search` | words?, from? (start date), to? (end date), limit? (at least words or one date) | views, newest first; whether more match; how far history is known; grant (AD-13) |
 | `history_status` | — | how far history is known, number of views, oldest one, export under way, grant (AD-13) |
+
+Trial command (P-7): `python scripts/essai_youtube.py --client <downloaded client file> [--export <number>]`; endings and codes in AD-essai-4. What it prints when open (invented figures):
+
+```
+Export demandé à 10:35, numéro 1f0c…e2. Si la commande est coupée : python scripts/essai_youtube.py --client … --export 1f0c…e2
+10:40  en cours depuis 5 min
+11:05  prêt
+
+ACCÈS OUVERT
+Délai : 30 min (à 5 min près). Format : ZIP, 2,1 Mio ; 1 json, 3 jpg.
+Enregistrements : 48 213, dont 0 sans date lisible.
+Champs : header 48 213 ; title 48 213 ; titleUrl 47 002 ; subtitles 44 870 (name, url) ; time 48 213 ; details 912 (name) …
+Champs inconnus : aucun
+  41 377  YouTube | YouTube | Historique des vidéos regardées | – | adresse watch | « Vous avez regardé » (vu, fr)
+     912  YouTube | YouTube | Activité sur le Web | Provenant des annonces Google | adresse watch | « Vous avez regardé » (vu, fr)
+       1  YouTube | YouTube | Activité sur le Web | – | adresse watch | « Vous avez aimé » (aimé, fr)
+       …
+Visionnages estimés : 41 378 (adresse watch ou shorts, sans details). Le plus ancien : 2014-03-02.
+```
 
 Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the SSO of the ingress. No other route.
 
