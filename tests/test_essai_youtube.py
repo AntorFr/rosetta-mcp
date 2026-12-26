@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
+import signal
 import socket
 import time
 from pathlib import Path
@@ -350,3 +352,50 @@ def test_le_jeton_renouvele_repris_par_google_est_masque(run, google, monkeypatc
     code, out = run()
     assert code == 2, out
     assert "jeton en cause : [masqué]" in out
+
+
+def test_jeton_renouvele_avant_la_relance_repris_par_google_est_masque(run, google, monkeypatch):
+    """The token renewed for the retry of a failed export is hidden too."""
+    real = google.handle
+
+    def handle(request):
+        bearer = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if str(request.url).endswith(":retry"):
+            if bearer == "jeton-invente-1":
+                status, body = api_error(401, "UNAUTHENTICATED", "expired")
+            else:
+                status, body = api_error(400, "INVALID_ARGUMENT", f"jeton en cause : {bearer}")
+            return httpx.Response(status, json=body)
+        return real(request)
+
+    monkeypatch.setattr(export, "_transport", httpx.MockTransport(handle))
+    google.failures = 1
+    code, out = run()
+    assert code == 2, out
+    assert "jeton en cause : [masqué]" in out
+
+
+@pytest.mark.parametrize("address", ["https://www.youtube.com/watch?v=inv00000001", "https://youtu.be/inv00000002",
+                                     "https://storage.googleapis.com/invente/0?X-Goog-Signature=signature-inventee"])
+def test_une_adresse_dans_les_mots_de_google_est_masquee(run, google, address):
+    google.initiate_error = api_error(400, "INVALID_ARGUMENT", f"Mots inventés sur {address} fin.")
+    code, out = run()
+    assert code == 2
+    assert "Mots inventés sur [adresse masquée] fin." in out
+    assert address not in out
+
+
+def test_un_ctrl_c_pendant_l_attente_donne_la_commande_de_reprise(run, google, monkeypatch):
+    """A real SIGINT: asyncio turns it into a cancellation before the KeyboardInterrupt."""
+
+    async def interrupt(seconds):
+        if google.jobs:
+            signal.raise_signal(signal.SIGINT)
+            await asyncio.sleep(0)
+        google.time += seconds
+
+    monkeypatch.setattr(export, "_sleep", interrupt)
+    code, out = run()
+    assert code == 2
+    assert ending(out).startswith("SANS VERDICT\nCommande interrompue.\nPour reprendre : ")
+    assert ending(out).endswith("--export export-invente-1")
