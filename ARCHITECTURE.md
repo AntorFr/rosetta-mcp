@@ -59,7 +59,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   without content, `summarize(...).text()` (AD-essai-5).
 - `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (P-7),
   its conversation and its three endings (AD-essai-4), over the two modules above.
-- The optional `background` of the contract (AD-10): a coroutine run by the hub beside the addon; only `youtube` has one.
+- The optional `background` of the contract (AD-10, not built yet): a coroutine run by the hub beside the addon; only `youtube` will have one.
 - Persistence: per-subject files, see `docs/donnees.md`. The hub itself keeps no state.
 
 ### Security
@@ -182,7 +182,7 @@ no-functional-change epic). Reversed if a documentation fix proves to need a man
 ### AD-2 — Documentation layout
 `README.md` (what/how to run/configure, operator-facing), `ARCHITECTURE.md` (organs,
 `AD-n`, rejections), `docs/addons.md` (per-addon reference), `docs/donnees.md`,
-`docs/parcours.md`, `docs/ecrans.md` (stating there is none); `docs/recommandations.md` (findings left
+`docs/parcours.md`, `docs/ecrans.md`; `docs/recommandations.md` (findings left
 for the operator to decide, AD-7).
 Language: English for `README.md` and `ARCHITECTURE.md`; `docs/addons.md`
 is in French, as the tool descriptions it quotes; the other `docs/` pages are in English. Rejected: one giant README (it is already
@@ -271,7 +271,8 @@ without a station, error payload), exercised through the four public tools.
 ## YouTube addon
 
 Decisions of the `rosetta-youtube` epic. Needs, journeys and vocabulary: `docs/parcours.md`; page: `docs/ecrans.md`;
-data: `docs/donnees.md`.
+data: `docs/donnees.md`. Built so far: the trial command (AD-essai-1 to AD-essai-6); the `youtube` addon, its routes, tools and
+the `background` hook are not in the code yet.
 
 Target repositories, in merge order:
 
@@ -506,7 +507,8 @@ Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the S
 - **Stub**: one fake Google (consent, token, YouTube Data, Data Portability, archive) in `tests/`, deterministic, with an adjustable clock,
   started with the real hub as `tests/hub_google_bouchon.py` does for `maps`. It covers a video watched the day before,
   a withdrawn video, a like, an ad, an export that fails, a grant about to end and an ended one. Being in `tests/`, it is
-  not in the image and cannot be turned on in production. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
+  not in the image and cannot be turned on in production. Today `tests/google_simule.py` holds only what the trial calls (consent,
+  token, Data Portability, archive), without the hub. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
 
 ### Deferred for `youtube`
 
