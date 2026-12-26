@@ -1,20 +1,22 @@
 # Rosetta — screens
 
 Rosetta has **no application interface**: it is an HTTP service speaking MCP, plus a few
-machine endpoints (`/health`, `/`, `/.well-known/oauth-protected-resource`). The only thing a
-person sees is the **result page of a grant**, in the browser, served by the user-data addons.
+machine endpoints (`/health`, `/`, `/.well-known/oauth-protected-resource`). What a
+person sees are the **enrolment pages** of the user-data addons, in the browser: the result of a grant, and for `quotas`
+a form to paste a token (`/quotas/enroll`).
 The quality epic added none: the human gestures of its journeys are a file edit, a command or a pull request.
-The gestures of the YouTube journeys are requests to an agent, except the one below (`docs/parcours.md`).
+The holder's gestures of the YouTube journeys are requests to an agent, except the grant (`docs/parcours.md`). Its result page, E-1 below, is not built yet: there is no `youtube` addon.
 
 ## Format
 
-Web, phone and desktop, one card centred on the page; nothing to type, no script.
+Web, phone and desktop, one card centred on the page; nothing to type (the `quotas` form excepted), no script.
 
 ## Visual direction
 
 The existing card shared by every addon (`enrol_page` in `addons/_common.py`): one glyph, the
 service name in small capitals, a title of a few words, one or two sentences; system font, warm paper
-background, dark variant following the browser. A new addon supplies its words, never a new style.
+background, dark variant following the browser. A new addon supplies its words, never a new style
+(the `quotas` form is longer and styles its own fields).
 References: the result cards of `google`, `withings` and `github`, which the holder has already met. Character: a
 short note left by the house, calm and factual, that says it can be closed.
 Usages: no account menu, no navigation, no theme switch; at most one link, "Recommencer".

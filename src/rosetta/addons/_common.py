@@ -186,6 +186,21 @@ def enrol_page(service: str, glyph: str, title: str, message: str,
 </div></body></html>""", status_code=status)
 
 
+def google_client(path: str) -> dict | str:
+    """`client_id`/`client_secret` of a Google OAuth client file as downloaded, or the message saying why not."""
+    try:
+        with open(path) as f:
+            raw = json.load(f)
+    except FileNotFoundError:
+        return f"configuration Google absente ({path}) : l'addon n'est pas provisionné."
+    except Exception as exc:
+        return f"client_secret.json illisible : {exc}"
+    conf = raw.get("web") or raw.get("installed") or raw
+    if not conf.get("client_id") or not conf.get("client_secret"):
+        return "client_secret.json invalide : client_id/client_secret manquants."
+    return {"client_id": conf["client_id"], "client_secret": conf["client_secret"]}
+
+
 def dig(d, *path, default=None):
     """Walk nested dicts/lists without raising; int keys index into lists."""
     cur = d

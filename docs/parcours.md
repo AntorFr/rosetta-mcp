@@ -84,6 +84,7 @@ standard **without any functional change**. Product behaviour is described in
 # YouTube — find what I watched, keep my playlists
 
 The `youtube` addon works on the caller's own YouTube account, like `google` does on a mailbox.
+Not built yet: only the trial command of P-7 is.
 It has two independent halves: **playlists** (YouTube Data API v3) and **watch history** (the
 official activity export, Data Portability API). Each half works when the other is not
 granted, expired or refused by Google.
@@ -154,8 +155,13 @@ Needs: B-14, B-15, B-17.
 Needs: B-19.
 1. In the Google console he opens the project of the `google` addon (AD-9), enables the two APIs, checks that the consent screen is "in production" and creates an OAuth client of type "Web application" with its three return addresses (AD-9) (steps listed in `README.md`).
 2. On his workstation he runs the trial command of the repository; it opens Google's consent screen, he accepts for 30 days.
+   Google may first warn that the application is not verified: he goes on through "Advanced". The browser then says to go back to the terminal (AD-essai-2).
 3. The command asks for an export, waits, reads it in memory and prints its verdict: access open or refused (with Google's words), delay, format, fields and labels, estimated number of views and oldest date (AD-14). No title, nothing kept.
 4. He gives the verdict to the chain. Open: the history half is built on the observed shape. Refused: he decides on the fallback (AD-15).
+
+**Failures**: the command is cut, or the workstation goes to sleep → on waking it goes on; if it was stopped, he runs again the command it printed, with the export's number, and accepts again (AD-essai-3).
+Google shows a refusal on its own page and does not come back → the command stops by itself after 15 minutes; the words on that page are the verdict he reports.
+The command ends "without verdict" → it says what to do; this is not a refusal, the history half stays open (AD-essai-4).
 
 This gesture is a command, not a screen: it is the operator's, done once.
 
@@ -165,7 +171,7 @@ Needs: B-14.
 2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
 3. He reads `/health`: `youtube` is `ok`; he then follows P-6.
 
-The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment").
+The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment, security and stub of `youtube`").
 These gestures are files, not screens. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
 
 ### P-9 — Tidy the playlists (the holder, on a Sunday, through the agent)
