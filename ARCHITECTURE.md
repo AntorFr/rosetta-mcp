@@ -952,7 +952,7 @@ requirements.lock`; the command is written at the head of the file). The `Docker
 stage installs `pip install --no-cache-dir --require-hashes -r requirements.lock`, then
 `pip install --no-cache-dir --no-deps .` for Rosetta itself: two builds of one commit install
 the same files, and a version or a file nobody locked does not enter it (a dependency
-added to `pyproject.toml` alone is left out of the image: `tests/test_dependances.py` is what catches it). The
+added to `pyproject.toml` alone and absent from the lock is left out of the image: `tests/test_dependances.py` catches that). The
 `dev` extra is not locked (the tests are not what holds the credentials), but the suite plays on the
 locked production versions (AD-rouge-rosetta-mcp-1-1). `pyproject.toml` keeps
 floors (`>=`) for the direct dependencies, raised to the locked versions, and loses the `mcp<2`

@@ -178,7 +178,7 @@ Needs: B-14.
    tool answering « non provisionné » that says the file is missing or unreadable.
 
 The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment, security and stub of `youtube`").
-These gestures are files, not screens. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
+These gestures are console settings and files, not screens of Rosetta. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
 
 ### P-9 — Tidy the playlists (the holder, on a Sunday, through the agent)
 Needs: B-10, B-11, B-12, B-13.
