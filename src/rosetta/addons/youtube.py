@@ -177,7 +177,7 @@ def _per_day(data: object) -> bool:
     return False
 
 
-def _quota_spent(searches: bool) -> dict:
+def _quota_spent(searches: bool, reason: str) -> dict:
     """Which daily allowance is spent, and when it comes back (AD-playlists-6)."""
     now = datetime.fromtimestamp(export._now(), ZoneInfo(QUOTA_TZ))
     midnight = datetime.combine(now.date() + timedelta(days=1), time(), ZoneInfo(QUOTA_TZ))
@@ -187,7 +187,7 @@ def _quota_spent(searches: bool) -> dict:
         else ("de YouTube pour les playlists", "Les recherches ont leur propre quota."))
     return {
         "error": (
-            f"le quota du jour {spent} est épuisé : il revient à {back:%H:%M} (heure locale), "
+            f"le quota du jour {spent} est épuisé ({reason}) : il revient à {back:%H:%M} (heure locale), "
             f"le {_french_date(back.timestamp())}. {others}"
         ),
         "retry_at": back.isoformat(),
@@ -200,7 +200,7 @@ def _refusal(tool: str, status: int, data: object) -> dict:
     seen = set(reasons)
     logger.warning("youtube %s: HTTP %s %s", tool, status, ",".join(reasons) or "-")
     if seen & _DAILY or (status == 429 and _per_day(data)):
-        return _quota_spent(tool == "video_search")
+        return _quota_spent(tool == "video_search", reasons[0] if reasons else f"HTTP {status}")
     if seen & _TOO_FAST or status == 429:
         return {"error": "trop d'appels à YouTube à la fois : réessayer dans une minute."}
     if seen & _NO_CHANNEL:
