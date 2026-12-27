@@ -397,7 +397,8 @@ shared by all holders: 10,000 units a day, a write costs 50, a list 1; searches 
 ### AD-17 — The identity bridge is shared by `youtube`
 Binds: B-14, B-18. Prevents: a delegated token (opaque subject only) seeing "no grant" for a holder who has one.
 Rule: the subject is resolved as in `google` (AD-doc-6, whose identity bridge this extends to `youtube`), by one helper in `_common.py` used by both; the
-bridge file is the addon's own.
+bridge file is the addon's own, so it is taught only by a `youtube` tool call whose token carries both claims: neither a `google` call nor the grant in the browser
+fills it.
 
 ### AD-essai-1 — Where the trial's code lives
 Binds: AD-9, AD-14, `scripts/`, `src/rosetta/addons/`. Prevents: a trial thrown away, then its reading of the archive written a second time for the history.
@@ -570,6 +571,8 @@ Rule: a playlist is designated by its identifier or by an address bearing `list=
 | `playlist_remove` | `playlist`, then `entry=""` or `video=""`, one and only one | `status` `retirée` or `absente`; `entry`, `url`, `title` |
 | `video_search` | `words` | `videos`, 10 at most: `url`, `title`, `channel`, `published` |
 
+`playlist_remove` answering `absente` has a null `url` and `title` by entry, a null `entry` and `title` by video. Its refusal of a video present several times carries `error` and `entries`, a list of `entry` and `position`.
+
 Pages are of 50; `next_page` is null on the last one, and otherwise the value to give back as `page`; the description of the tool says so. `url` is always `https://www.youtube.com/watch?v=<id>`, the form `verbatim` accepts.
 A withdrawn or private video stays in the list, with the title YouTube gives it and `channel` null: its entry can still be removed. Titles of `video_search`, which YouTube returns with HTML entities, are decoded.
 `video_search` has no next page: its description says to make the words more precise. An empty title or an unknown visibility is refused before any call.
@@ -580,7 +583,8 @@ Rule: `playlist_add` asks for the entries of that video in that playlist, and in
 removed; several, refused with their `entry` and `position`. By entry, it reads the entry first. If the entry is not found, or is of another playlist, it then asks YouTube to list the playlist given, so that one it does not know or does not let the holder read is said as such (below); else an entry not found is `absente`, and one of another playlist is refused. An entry gone in between is `absente`, not an error. The writes of one holder pass one at a time within the hub.
 Rule: no write is replayed by the addon after a network failure or a 5xx (the renewal of AD-playlists-2 excepted: a 401 has written nothing). The answer then says it may have been done, and what to do: for an addition or a removal, call again, it is harmless;
 for a creation, look at `playlist_list` first, because calling again could make a second playlist.
-A playlist YouTube does not know, or that belongs to somebody else, is said in those words, without Google's jargon.
+A playlist YouTube does not know, or refuses to the holder as somebody else's, is said in those words, without Google's jargon. One of somebody else that YouTube lets the holder read (a public one, not verified against Google)
+is not told apart by a read: a removal there can answer `absente`.
 
 ### AD-playlists-6 — "Watch later" and the spent allowance are answers, not failures
 Binds: B-12, AD-16. Prevents: an empty list taken for an empty "Watch later", and an agent insisting until midnight.

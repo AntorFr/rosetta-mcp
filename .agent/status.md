@@ -23,7 +23,7 @@
 
 ## Pièges encore vrais
 - `youtube` : la forme d'un 429 de quota quotidien (`details[].metadata`) est supposée, seul le Google simulé la joue.
-- `youtube` : la réponse du vrai YouTube à `playlist_remove` sur la playlist d'autrui n'est pas vérifiée ; si elle est publique et donc lisible, une entrée inconnue y répondrait « absente » (rien n'est retiré).
+- `youtube` : la réponse du vrai YouTube à `playlist_remove` sur la playlist d'autrui n'est pas vérifiée ; si elle est publique et donc lisible, une entrée inconnue, ou une vidéo qui n'y est pas, y répondrait « absente » (rien n'est retiré).
 - L'essai ne révoque jamais son accord : révoquer un jeton retire l'accès de tout le projet Google, donc Gmail et l'agenda (AD-9, AD-essai-2).
 - Les tests de l'essai écoutent sur `127.0.0.1:8714` : le port doit être libre.
 - Changer les dépendances de `pyproject.toml` sans régénérer `requirements.lock` : `tests/test_dependances.py` échoue ; l'image, elle, peut se construire sans la dépendance ajoutée et échouer à l'exécution.
