@@ -20,12 +20,13 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "docker-publish.yml").read_text()
 SURFACE = json.loads((ROOT / "tests" / "surface.json").read_text())
 
 ADDONS = ["courrier", "food", "git", "github", "google", "maps", "marees", "meteo",
-          "postier", "quotas", "trace", "transit", "verbatim", "withings"]
+          "postier", "quotas", "trace", "transit", "verbatim", "withings", "youtube"]
 STATEFUL = {
     "github": ("ROSETTA_GITHUB_DATA", "/data/github"),
     "google": ("ROSETTA_GOOGLE_DATA", "/data/google"),
     "quotas": ("ROSETTA_QUOTAS_DATA", "/data/quotas"),
     "withings": ("ROSETTA_WITHINGS_DATA", "/data/withings"),
+    "youtube": ("ROSETTA_YOUTUBE_DATA", "/data/youtube"),
 }
 
 
@@ -61,7 +62,7 @@ def test_readme_ne_liste_aucun_addon_inexistant():
 
 def test_readme_tableau_de_configuration_couvre_chaque_variable_lue_par_le_code():
     pinned = {v for vs in SURFACE["env"].values() for v in vs}
-    assert len(pinned) == 48  # garde-fou : le snapshot n'est pas vide
+    assert len(pinned) == 49  # garde-fou : le snapshot n'est pas vide
     assert pinned - _readme_config_vars() == set()
 
 
@@ -137,7 +138,7 @@ def test_addons_md_mode_d_identite_et_variables_requises_sont_ceux_du_code(addon
 
 
 def test_addons_md_identites_litterales():
-    users = {"courrier", "git", "github", "google", "withings"}
+    users = {"courrier", "git", "github", "google", "withings", "youtube"}
     for a in ADDONS:
         expected = "user" if a in users else "machine"
         assert f"**Identité** : `{expected}`" in _section(ADDONS_MD, a)

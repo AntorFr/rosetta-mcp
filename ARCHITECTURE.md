@@ -52,10 +52,15 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   `Remote-User` header, both NFC-normalised so they match), the identity bridge
   (`bridge_learn`/`bridge_resolve`), `enrol_page` (the card shown by enrolment routes),
   `dig` (tolerant nested lookup), per-subject store `read_user`/`write_user` (atomic,
-  mode 600), signed OAuth `state` (`state_key`/`sign_state`/`verify_state`/`state_codec`),
-  `google_client` (reading of a Google OAuth client file, used by `google` and by the trial).
+  mode 600), signed OAuth `state` (`state_key`/`sign_state`/`verify_state`/`state_codec`, whose optional `half` derives the key,
+  AD-playlists-1), `bridged_subject` (the caller's store key through the identity bridge, `google` and `youtube`),
+  `google_client` (reading of a Google OAuth client file, used by `google`, `youtube` and the trial).
+- `src/rosetta/addons/youtube.py` — the caller's YouTube playlists: the grant routes `/youtube/enroll` and
+  `/youtube/callback`, the result page of a grant (the table of states of E-1), and six tools over the YouTube Data API
+  that all take one path to it (`_youtube`: client file, identity, grant, access token); AD-playlists-1 to AD-playlists-6.
 - `src/rosetta/addons/_youtube_export.py` — Google's side of a YouTube activity export (consent address,
   tokens in memory, export job, reception of the archive); prints and writes nothing (AD-essai-1 to AD-essai-3).
+  `youtube` takes its consent address, code exchange and token renewal from it, with its own scope (no PKCE there).
 - `src/rosetta/addons/_youtube_archive.py` — bounded reading of the archives in memory and their summary
   without content, `summarize(...).text()` (AD-essai-5).
 - `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (P-7),
@@ -67,7 +72,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 
 - **Authentication**: the hub is an OAuth 2.1 resource server. Everything but `/health` and
   `/.well-known/*` (and the `open_paths` of addons, guarded by the ingress forwardAuth
-  instead) needs a valid JWT: algorithms `RS256`, `PS256`, `ES256`, `EdDSA`; issuer in
+  instead, and the anonymous catalogue window, AD-doc-3) needs a valid JWT: algorithms `RS256`, `PS256`, `ES256`, `EdDSA`; issuer in
   `ROSETTA_ISSUER` or `ROSETTA_TRUSTED_ISSUERS`; audience `ROSETTA_AUDIENCE` (default the
   external URL), or `<audience>/<addon>` on that addon's mount only. Keys are fetched lazily
   per issuer, so the hub boots when an IdP is down. `ROSETTA_ISSUER` and
@@ -78,8 +83,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 - **Failures**: 401 carries `WWW-Authenticate` pointing at the RFC 9728 metadata, except
   under `/git/` where it is `Basic realm="rosetta"` (see AD-doc-4).
 - **Secrets**: provider keys come from the environment (`required_env`), user credentials
-  from per-subject files created mode 600, written atomically; none is returned in a tool
-  answer (I-1).
+  from per-subject files created mode 600, written atomically except by `google` and `github`
+  (`docs/donnees.md`); none is returned in a tool answer (I-1).
 - **Network**: no TLS here, the ingress terminates it; the container listens on 8200.
 
 #### Identity gate
@@ -111,7 +116,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 
 #### Secrets and logs
 
-- Reviewed: what leaves the hub without identity (`/health`, `/`) and the files that hold
+- Reviewed: what the hub says about itself (`/health` without identity, `/` behind the token) and the files that hold
   user credentials and the signing key of the OAuth `state`.
 - Threat: an addon exception message (a path, an internal address, a piece of
   configuration) served to anyone through `/health`; credential files readable by other
@@ -125,7 +130,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 
 - Reviewed: how a subject becomes a credential file name, and which person a file or an
   OAuth return is bound to (`safe`, `user_file`, `retour_d_un_autre` in `addons/_common.py`;
-  the enrolment routes of `google`, `github`, `withings`, `quotas`).
+  the enrolment routes of `google`, `github`, `withings`, `quotas`; `youtube`, added since, goes through the same
+  helpers).
 - Threat: two subjects folding to the same file name (`Sébastien` and `Sàbastien` both
   became `S_bastien`), so one person's credentials were read and overwritten by another; an
   OAuth return whose signed `state` names person A completed in the browser of person B; a
@@ -161,7 +167,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 ### Deployment
 
 - Multi-stage `Dockerfile`: a `python:3.12-slim` build stage installs the package into a
-  virtualenv (`/opt/venv`) from `pyproject.toml` and `src`; the runtime stage copies only the
+  virtualenv (`/opt/venv`), `requirements.lock` first (`--require-hashes`), then the package from
+  `pyproject.toml` and `src` (`--no-deps`, AD-dependances-1); the runtime stage copies only the
   venv, runs as non-root user `rosetta` (uid 1000), exposes 8200, and starts
   `uvicorn rosetta.main:app --host 0.0.0.0 --port 8200`.
 - `HEALTHCHECK` GETs `/health` on 127.0.0.1:8200 (unauthenticated by design, also the
@@ -170,7 +177,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   (the attestation of the suite gates the build, AD-preuve-1; before that AD-outillage-2); manifests live in `AntorFr/k8s-home-lab`
   (not touched here, AD-1).
 - Single replica: the rotating refresh tokens of `github` and `withings`, the sliding
-  windows of `food` and `postier` are in-process state (AD-doc-18).
+  windows of `food` and `postier` are in-process state (AD-doc-18), as are the rotating refresh tokens of `quotas` and the
+  per-holder write locks of `youtube` (AD-playlists-5).
 
 ## Decisions
 
@@ -223,7 +231,7 @@ recommendation. Reversed if a measured first run shows few errors.
 ### AD-7 — Findings that change behaviour become recommendations
 Hard-coded personal contacts in default User-Agents (`contact@antor.fr`), the undocumented
 Anthropic endpoint of `quotas`, unpinned `yt-dlp`, base image not pinned by digest,
-Actions pinned by tag: each is to be written in `docs/recommandations.md` (R-1 to R-11, all `open`; state and
+Actions pinned by tag: each is to be written in `docs/recommandations.md` (R-1 to R-11; state and
 how to extend it: AD-recommandations-1) with options and a recommendation. None is applied in this epic, because changing a default or a pin is a
 visible change the operator owns.
 
@@ -272,8 +280,9 @@ without a station, error payload), exercised through the four public tools.
 ## YouTube addon
 
 Decisions of the `rosetta-youtube` epic. Needs, journeys and vocabulary: `docs/parcours.md`; page: `docs/ecrans.md`;
-data: `docs/donnees.md`. Built so far: the trial command (AD-essai-1 to AD-essai-6); the `youtube` addon, its routes, tools and
-the `background` hook are not in the code yet.
+data: `docs/donnees.md`. Built so far: the trial command (AD-essai-1 to AD-essai-6) and the playlists half of the `youtube`
+addon, its grant, page and tools (AD-playlists-1 to AD-playlists-6); the history half (its routes, store, tools and the
+`background` hook) is not in the code yet. The diagram below shows both halves.
 
 Target repositories, in merge order:
 
@@ -387,8 +396,9 @@ shared by all holders: 10,000 units a day, a write costs 50, a list 1; searches 
 
 ### AD-17 — The identity bridge is shared by `youtube`
 Binds: B-14, B-18. Prevents: a delegated token (opaque subject only) seeing "no grant" for a holder who has one.
-Rule: the subject is resolved as in `google` (AD-doc-6, whose "only `google` is wired" this extends), by one helper in `_common.py` used by both; the
-bridge file is the addon's own.
+Rule: the subject is resolved as in `google` (AD-doc-6, whose identity bridge this extends to `youtube`), by one helper in `_common.py` used by both; the
+bridge file is the addon's own, so it is taught only by a `youtube` tool call whose token carries both claims: neither a `google` call nor the grant in the browser
+fills it.
 
 ### AD-essai-1 — Where the trial's code lives
 Binds: AD-9, AD-14, `scripts/`, `src/rosetta/addons/`. Prevents: a trial thrown away, then its reading of the archive written a second time for the history.
@@ -460,6 +470,9 @@ through module-level hooks as elsewhere in the package (a test may also lower a 
 
 ### Interfaces of `youtube`
 
+Both halves as designed. Built today: the six playlist tools and the two playlists routes; `history_search`,
+`history_status` and the two history routes are not in the code yet.
+
 Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`, `from` and `to` both included.
 
 | Tool | Takes | Returns |
@@ -492,7 +505,8 @@ Champs inconnus : aucun
 Visionnages estimés : 41 378 (adresse watch ou shorts, sans details). Le plus ancien : 2014-03-02.
 ```
 
-Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the SSO of the ingress. No other route.
+Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the SSO of the ingress. No other route (only the
+two of the playlists exist today).
 
 ### Deployment, security and stub of `youtube`
 
@@ -500,8 +514,8 @@ Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the S
   In `k8s-home-lab`, last: the four browser routes on the SSO ingress, the door of the addon in the gateway and its
   policy. They change who can reach what: they are the operator's. The image tag is no gesture of this epic: Renovate raises it there once the
   `v*` tag of this repository has published the image; the operator merges the door after that, `/health` listing `youtube`. Until then the addon is mounted but unreachable
-  through the gateway. Saving: the volume's, nothing new; a loss is recoverable (`docs/donnees.md`). Seeing that it works: `/health` for the
-  addon, `history_status` for one's own collection; the log says, per export, its state and counts, never a title nor an address.
+  through the gateway. Saving: the volume's, nothing new; a loss is recoverable (`docs/donnees.md`). Seeing that it works: a tool call for the
+  playlists (`/health` shows the addon `ok` even without its client file), `history_status`, once built, for one's own collection; the log says, per export, its state and counts, never a title nor an address.
 - **Security**: the threat is that a person's viewing history, which says a great deal about them, reaches somebody
   else. Against it: machine identities refused, one file per holder in `0600`, nothing in the logs or `/health` (B-18), the credentials never
   returned (I-1). A prompt injected into a video title reaches the calling agent as data: the gateway arbitrates the writes. The archive address
@@ -509,8 +523,76 @@ Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the S
 - **Stub**: one fake Google (consent, token, YouTube Data, Data Portability, archive) in `tests/`, deterministic, with an adjustable clock,
   started with the real hub as `tests/hub_google_bouchon.py` does for `maps`. It covers a video watched the day before,
   a withdrawn video, a like, an ad, an export that fails, a grant about to end and an ended one. Being in `tests/`, it is
-  not in the image and cannot be turned on in production. Today `tests/google_simule.py` holds only what the trial calls (consent,
-  token, Data Portability, archive), without the hub. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
+  not in the image and cannot be turned on in production. Today `tests/google_simule.py` holds what the trial and the playlists
+  call (consent, token, Data Portability, archive, YouTube Data), and `tests/hub_youtube_bouchon.py` starts the real hub
+  over it (AD-playlists-3); the history states of the list above come with that half. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
+
+### AD-playlists-1 — One consent code for both halves, one ticket per half
+Binds: AD-8, AD-9, the browser routes, `_common.py`. Prevents: a second copy of Google's consent, and a ticket of one half opening the other.
+Rule: the addon is `src/rosetta/addons/youtube.py`, `identity = "user"`, no `required_env` (like `google`: without its client file it is mounted and answers
+"non provisionné"). The consent address, the exchange of a code and the renewal of a token come from what the trial put in the package (AD-essai-1), with the scope and the
+return address as arguments; nothing of it is copied. The enrolment asks the single scope `https://www.googleapis.com/auth/youtube`, `access_type=offline`, `prompt=consent`.
+The `state` keeps the common format; its signing key is derived from `state.key` and the name of the half (`HMAC(state.key, half)`), by an optional argument of
+`state_codec` whose absence leaves `google` and `withings` byte for byte as they are. So a ticket of one half is an invalid ticket for the other, with no new field.
+The return is examined in this order: somebody is signed in (no `Remote-User`: refused, stricter than `google`, since both routes are behind the SSO), the ticket, the person (`retour_d_un_autre`), its single use, the client file, Google's `error`, the exchange, the scopes granted. The record is written only
+after the last one, by `write_user`, on the file read again at that instant and with no wait between reading and writing: the other half's grant is kept.
+Rejected: a field "half" in the ticket (a new format for all the addons).
+
+### AD-playlists-2 — A grant withdrawn is noticed at the next call
+Binds: B-14. Prevents: an hour of opaque errors after a withdrawal, and a holder sent to consent again for something consent does not cure.
+Rule: every tool goes through one function that checks, in order: the client file, the caller's identity (AD-17), the grant, the access token. The access token is kept in memory per holder until one minute before
+its end, and forgotten when a new grant is written. A 401 `authError` or `expired` from YouTube forgets it and the call is played once more with a renewed one. No grant, `invalid_grant` at the renewal, a second such 401, or
+`insufficientPermissions`: the answer gives the address `<ROSETTA_EXTERNAL_URL>/youtube/enroll` and says to choose the account whose playlists are wanted, then to accept. Nothing is
+erased from the store: the new grant replaces the old one.
+Not cured by consent, therefore said as they are, without that address: `youtubeSignupRequired` and `channelNotFound` on the holder's own lists (this Google account has no YouTube channel yet: open one on
+youtube.com), `accessNotConfigured` or `SERVICE_DISABLED` ("non provisionné": the API is not enabled in the Google project, an operator's gesture described in `README.md`), an account closed or suspended.
+
+### AD-playlists-3 — E-1 is a table of states, and the stub hub opens each one
+Binds: E-1, the stub. Prevents: a page state nobody can look at, and a test door in the image.
+Rule: the states of E-1 (glyph, title, text, HTTP status, link or not) are one table in `youtube.py`, rendered by `enrol_page` without a new style (the link keeps the card's text colour, `color:inherit`, readable in dark); the two states only the history provokes are in it from now on, and
+the next slice calls them. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most; what is shown otherwise, and the codes of the addon's own, are in `docs/ecrans.md`.
+`tests/hub_youtube_bouchon.py <port>` starts the real hub, its token check included, with the fake Google (AD-essai-6) behind the addon, and adds outside the hub's code:
+`/bouchon`, a page listing everything below; `/bouchon/etats/<name>`, each state of E-1 rendered by the addon's own function, `<name>` being given in `docs/ecrans.md`; a local consent page (accept, decline, fail) to which the
+enrolment redirects; two invented holders, chosen for the browser at `/bouchon/qui/<name>` (which sets the `Remote-User` the SSO would set), and for each a token, plus a token bearing only
+the opaque subject and a machine token; the switches of the fake (grant withdrawn, client file absent; with the tools that write, daily allowance spent and search allowance spent). All of it is in `tests/`, hence not in the image.
+Rejected: a parameter of the real routes that shows a state (reachable in production).
+
+### AD-playlists-4 — What the tools accept and return
+Binds: B-10 to B-13, AD-16. Prevents: a tool guessing which playlist was meant, and a list cut in silence.
+Rule: a playlist is designated by its identifier or by an address bearing `list=`; never by its title: the agent finds the identifier with `playlist_list`. A video, by its 11-character identifier or by a `watch`, `shorts`, `live`, `embed` address of
+`youtube.com` (`www.`, `m.`, `music.` included) or a `youtu.be` one; anything else is refused before any call. Results have English keys, like the sibling addons.
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `playlist_list` | `page=""` | `playlists`: `id`, `title`, `visibility` (`private`, `unlisted`, `public`), `count`; `total`; `next_page` |
+| `playlist_items` | `playlist`, `page=""` | `items` in the playlist's order: `entry`, `position` (from 1), `url`, `title`, `channel`; `total`; `next_page` |
+| `playlist_create` | `title`, `description=""`, `visibility="private"` | `id`, `title`, `visibility`, `count` 0 |
+| `playlist_add` | `playlist`, `video` | `status` `ajoutée` or `déjà présente`; `entry`, `url`, `title` |
+| `playlist_remove` | `playlist`, then `entry=""` or `video=""`, one and only one | `status` `retirée` or `absente`; `entry`, `url`, `title` |
+| `video_search` | `words` | `videos`, 10 at most: `url`, `title`, `channel`, `published` |
+
+`playlist_remove` answering `absente` because the look-up finds nothing has a null `url` and `title` by entry, a null `entry` and `title` by video; for an entry gone between the look-up and the removal, they are filled. Its refusal of a video present several times carries `error` and `entries`, a list of `entry` and `position`.
+
+Pages are of 50; `next_page` is null on the last one, and otherwise the value to give back as `page`; the description of the tool says so. `url` is always `https://www.youtube.com/watch?v=<id>`, the form `verbatim` accepts.
+A withdrawn or private video stays in the list, with the title YouTube gives it and `channel` null: its entry can still be removed. Titles of `video_search`, which YouTube returns with HTML entities, are decoded.
+`video_search` has no next page: its description says to make the words more precise. An empty title or an unknown visibility is refused before any call.
+
+### AD-playlists-5 — Writes: look first, never replayed alone
+Binds: B-12, AD-16. Prevents: a double after a cut, a wrong copy removed.
+Rule: `playlist_add` asks for the entries of that video in that playlist, and inserts only if there is none; YouTube's own `videoAlreadyInPlaylist` is also "déjà présente". `playlist_remove` by video asks for the same entries: none, `absente`; one,
+removed; several, refused with their `entry` and `position`. By entry, it reads the entry first. If the entry is not found, or is of another playlist, it then asks YouTube to list the playlist given, so that one it does not know or does not let the holder read is said as such (below); else an entry not found is `absente`, and one of another playlist is refused. An entry gone in between is `absente`, not an error. The writes of one holder pass one at a time within the hub.
+Rule: no write is replayed by the addon after a network failure or a 5xx (the renewal of AD-playlists-2 excepted: a 401 has written nothing). The answer then says it may have been done, and what to do: for an addition or a removal, call again, it is harmless;
+for a creation, look at `playlist_list` first, because calling again could make a second playlist.
+A playlist YouTube does not know, or refuses to the holder as somebody else's, is said in those words, without Google's jargon. One of somebody else that YouTube lets the holder read (a public one, not verified against Google)
+is not told apart by a read: a removal there can answer `absente`.
+
+### AD-playlists-6 — "Watch later" and the spent allowance are answers, not failures
+Binds: B-12, AD-16. Prevents: an empty list taken for an empty "Watch later", and an agent insisting until midnight.
+Rule: `WL`, `HL`, and the names "À regarder plus tard" and "Watch later" (ignoring case and accents) given as a playlist to any tool are refused before any call: YouTube closes this list to applications, it is only changed in YouTube
+(asked for `WL`, the API would return an empty list, without an error). The description of `playlist_list` says that this list is not in it.
+A daily allowance is spent when YouTube answers `quotaExceeded` or `dailyLimitExceeded`, or a 429 whose quota limit is per day. The answer names which one (the searches, or everything else; the other goes on working), its return as a local hour
+in `TZ`, and the same instant in `retry_at` (ISO 8601): the next midnight of `America/Los_Angeles`. A 403 or 429 for too many calls at once is not that: it says to try again in a minute.
+Logs carry the tool, the HTTP status and Google's reason; never a title, a channel, a video, words searched, a token nor a holder's file name (B-18).
 
 ### Deferred for `youtube`
 
@@ -576,7 +658,7 @@ in the task review. Rejected: unifying the variants — it changes a visible val
   extracted as `current_subject()` in `_common`; withings also carried a copy of `remote_user`
   (`_remote_user`), now in `_common`. google's `_current_sub()` **stays**: it is not a copy
   (it calls `bridge_learn` and falls back on the identity bridge / the existing file), so
-  extracting it would change behaviour.
+  extracting it would change behaviour. Since AD-17, its body is `bridged_subject` in `_common`, shared with `youtube`.
 - **Time zone and paging**: the `TZ` lookups differ in fallback (str / `ZoneInfo` / UTC /
   empty-string handling) and no paging helper is duplicated (the `nextPageToken` match is a
   comment). Not extracted; the review records the check so the family is not re-opened.
@@ -687,8 +769,8 @@ A per-subject store is keyed on `preferred_username` (the only identity the ingr
 arrives as latin-1 and both go through NFC, because one byte of difference files a credential
 under a key no call will match. A delegation token carries only the opaque `sub`: the identity
 bridge (`identity_bridge.json`, learnt from any verified token carrying both claims, last write
-wins, self-repairing after an IdP storage reset) maps it back. Only `google` is wired to the
-bridge. Rejected: keying the store on `sub` (enrolment cannot know it).
+wins, self-repairing after an IdP storage reset) maps it back. `google` and `youtube` (AD-17)
+are wired to the bridge. Rejected: keying the store on `sub` (enrolment cannot know it).
 
 ### AD-doc-7 — `google`: drafts first; send and delete exist because a gateway arbitrates
 Until v0.27 "no sending, no deletion" was structural (no tool). It is now policy: a gateway
@@ -836,7 +918,7 @@ owner is an error, never a guess.
 wherever it runs best). (1) The suite is declared in `.sdlc.yaml` (`tests:` — `commande`
 `scripts/suite-attestee.sh`, `rapport` `resultats.xml`, `format` `junit`, `delai` `15m`; the
 pytest alone measured 70 s on a pod, the whole command 4 min 21 s with a cold virtualenv; `delai` covers the latter). Two optional fields
-complete it: `local` (the local level, equal to `commande`: 1092 tests, the slowest 3.5 s, no
+complete it: `local` (the local level, equal to `commande`: the slowest test 3.5 s, no
 slow class to exclude) and `rejouer` (`scripts/rejouer.sh {tests}`, which replays only the
 named tests, same JUnit report, no lint or coverage, error on an unknown name). The script
 builds a virtualenv, installs `requirements.lock` (`--require-hashes`, as the image does), then
@@ -873,7 +955,8 @@ for all platforms (`uv pip compile pyproject.toml --universal --generate-hashes 
 requirements.lock`; the command is written at the head of the file). The `Dockerfile` build
 stage installs `pip install --no-cache-dir --require-hashes -r requirements.lock`, then
 `pip install --no-cache-dir --no-deps .` for Rosetta itself: two builds of one commit install
-the same files, and a version or a file nobody locked fails the build instead of entering it. The
+the same files, and a version or a file nobody locked does not enter it (a dependency
+added to `pyproject.toml` alone and absent from the lock is left out of the image: `tests/test_dependances.py` catches that). The
 `dev` extra is not locked (the tests are not what holds the credentials), but the suite plays on the
 locked production versions (AD-rouge-rosetta-mcp-1-1). `pyproject.toml` keeps
 floors (`>=`) for the direct dependencies, raised to the locked versions, and loses the `mcp<2`
@@ -938,7 +1021,7 @@ Rejected: relying on `mcp` 2.x's default (a library default is not Rosetta's ref
 with the library); a limit on `/git/` (changes the push of large packs).
 
 ### AD-dependances-5 — The enrolment ticket carries any identifier exactly, and serves once
-`sign_state` / `verify_state` (`addons/_common.py`) are the one codec of google and withings
+`sign_state` / `verify_state` (`addons/_common.py`) are the one codec of google and withings (and, since, of `youtube`, AD-playlists-1)
 (AD-nettoyage-2). Today the signed payload is `<expiry>.<sub>` split on dots, so a connection
 identifier holding a dot (`jean.dupont`) is cut wrong and the enrolment is refused. The ticket is
 re-encoded so that the identifier is delimited unambiguously (the identifier encoded, or a

@@ -2,8 +2,8 @@
 
 Rosetta has no shared database. Its state is a set of **per-subject files** written by the
 user-data addons, under a volume; the watch history of `youtube`, not built yet, is to be one small SQLite file per
-subject (last section). Everything below, that section excepted, is
-read from the code (`src/rosetta/addons/_common.py` and the four addons); a field the
+subject (last section, which also holds the playlists grant of `youtube`). Everything below, that section excepted, is
+read from the code (`src/rosetta/addons/_common.py` and the addons that write them); a field the
 code does not write is not listed.
 
 | Store | Env override | Default path | Written by | Content |
@@ -12,12 +12,16 @@ code does not write is not listed.
 | Withings credentials | `ROSETTA_WITHINGS_DATA` | `/data/withings` | `withings` | OAuth grant per username |
 | Quotas credentials | `ROSETTA_QUOTAS_DATA` | `/data/quotas` | `quotas` | Claude credential per username |
 | GitHub data | `ROSETTA_GITHUB_DATA` | `/data/github` | `github` | per-subject enrolment |
+| YouTube grants | `ROSETTA_YOUTUBE_DATA` | `/data/youtube` | `youtube` | OAuth grant per username, identity bridge (last section) |
 
-Rules: one file per subject, keyed on `preferred_username`; for `google` only, a verified token carrying
+Rules: one file per subject, keyed on `preferred_username`; for `google` and `youtube` only, a verified token carrying
 both username and IdP `sub` teaches an identity bridge so a `sub`-only token resolves
 the same file; machine tokens are refused (403) on `identity = "user"` addons.
 
 ## Common to the four stores
+
+`youtube` names and protects its `users/<safe>.json` the same way (`user_file`, `write_user`: mode `0600`, atomic) and uses
+the same identity bridge; its record has its own shape (last section).
 
 - **File name**: `<data dir>/users/<safe>.json`, where `<safe>` (`safe()` in `_common.py`)
   is the subject unchanged when it only holds `[A-Za-z0-9_.-]` and at most 64 characters.
@@ -87,13 +91,15 @@ No `state.key` file: the `state` of the GitHub OAuth flow is signed with a key d
 
 `google` and `withings`: `base64url(expiry.nonce.base64url(sub).sig)`, SHA-256 hexdigest over `expiry.nonce.base64url(sub)`, valid 600 s, key in `state.key`; the identifier is encoded so any identifier (dots included) comes back unchanged. The ticket serves once: the callback records its `nonce` in `state_nonces.json` (above) after a good check, and a second presentation gets the same 400 page as an expired one. Tickets of the old format (`expiry.sub.sig`) are refused.
 `github`: `base64url(sub|timestamp|sig)`, digest truncated to 32 hex characters, valid 600 s.
-Neither ticket is persisted (only the used nonces of google and withings are); changing either format invalidates the states in flight.
+Neither ticket is persisted (only the used nonces of google, withings and youtube are); changing either format invalidates the states in flight.
 
 The four stores (google, withings, quotas, github) are read and written as before `rosetta-dependances`; `state_nonces.json` is the only new file, in google and withings.
 
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
-Not built yet: the trial command (P-7) stores nothing.
+The playlists half is built: `client_secret.json`, `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
+`state.key` and `state_nonces.json`. The history half (the `history` grant, `history/<safe>.db`, the views and exports) is not
+built yet. The trial command (P-7) stores nothing.
 
 ### Concepts
 
@@ -125,7 +131,10 @@ Invariants:
 | `client_secret.json` | provisioned by the operator, same format as Google's |
 | `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); `expires_at` is the end given by Google; written atomically |
 | `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included |
-| `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google |
+| `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google; the tickets of each half are signed with a key derived from `state.key` and the name of the half (AD-playlists-1) |
+
+In `grants.playlists`: `refresh_token` string, `scopes` list of strings as Google granted them, `enrolled_at` epoch seconds; no end date, Google gives none. Giving one half
+again rewrites that half only. A grant Google no longer honours stays in the file until it is replaced. Playlists, entries, videos and search results are never written.
 
 ### `history/<safe>.db`
 

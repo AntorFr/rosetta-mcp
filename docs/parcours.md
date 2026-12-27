@@ -6,7 +6,7 @@
 > the end of the page, describes the `youtube` addon.
 > `docs/recommandations.md`, cited below, was written by the recommendations slice (R-1 to R-11).
 
-Rosetta is a modular MCP hub (see `ARCHITECTURE.md`). This document covers the
+Rosetta is a modular MCP hub (see `ARCHITECTURE.md`). The first part of this document covers the
 **quality epic** `rosetta-qualite`: bringing the repository to the SDLC chain
 standard **without any functional change**. Product behaviour is described in
 `README.md` and `docs/addons.md`; it is not redesigned here.
@@ -84,7 +84,8 @@ standard **without any functional change**. Product behaviour is described in
 # YouTube — find what I watched, keep my playlists
 
 The `youtube` addon works on the caller's own YouTube account, like `google` does on a mailbox.
-Not built yet: only the trial command of P-7 is.
+Built: the playlists half (P-9, and P-6 steps 1 to 3 for the playlists) and the trial command of P-7. The history half is not
+built yet.
 It has two independent halves: **playlists** (YouTube Data API v3) and **watch history** (the
 official activity export, Data Portability API). Each half works when the other is not
 granted, expired or refused by Google.
@@ -149,6 +150,9 @@ Needs: B-14, B-15, B-17.
 3. He lands on the result page (**E-1**), which says which half is open, and until when for the history.
 4. Within 14 days of the end, the agent's history answers carry the date and the address; he does steps 1 to 3 again.
 
+For the playlists there is no duration to choose: he picks the Google account, and the channel if he has several, whose playlists he wants. The grant lasts until he withdraws it at Google;
+the next request to the agent then returns the address again.
+
 **Failure**: he picks "once" instead of a duration, or refuses → E-1 says what to do again, and a grant given earlier is left as it was.
 
 ### P-7 — The trial (the operator, at his desk, before the history half is built)
@@ -167,12 +171,14 @@ This gesture is a command, not a screen: it is the operator's, done once.
 
 ### P-8 — Put it in service (the operator, once)
 Needs: B-14.
-1. He places the OAuth client file on the volume.
+1. In the Google console, he creates the OAuth client and enables YouTube Data API v3 (`README.md`, "YouTube: the
+   playlists"), then places the client file on the volume.
 2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
-3. He reads `/health`: `youtube` is `ok`; he then follows P-6.
+3. He follows P-6. `/health` shows `youtube` as `ok` even without the client file: it is E-1 (« Configuration absente ») or a
+   tool answering « non provisionné » that says the file is missing or unreadable.
 
 The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment, security and stub of `youtube`").
-These gestures are files, not screens. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
+These gestures are console settings and files, not screens of Rosetta. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.
 
 ### P-9 — Tidy the playlists (the holder, on a Sunday, through the agent)
 Needs: B-10, B-11, B-12, B-13.
@@ -180,7 +186,10 @@ Needs: B-10, B-11, B-12, B-13.
 2. "Make a list *Cuisine* and move the three recipes there." The **agent** creates it, adds the three, then removes them from the first.
 3. "Find that sourdough video by the baker from Nantes and add it." The **agent** searches YouTube, proposes, and adds the one he picks.
 
-**Failure**: the daily allowance Google gives the application is spent → the answer says so and when it comes back; what was already moved stays, and is named.
+**Failures**: the daily allowance Google gives the application is spent → the answer says so and at what hour it comes back; what was already moved stays, and the agent names it from the answers it had. The searches have their own allowance: when it is spent, the lists still work.
+"Put it in *À regarder plus tard*" → the answer says that YouTube closes this list to applications; the agent offers another one.
+The recipe is twice in *À trier* → nothing is removed, the answer gives both entries with their place; he says which one.
+His Google account has no YouTube channel → the answer says to open one on youtube.com; giving the grant again would change nothing.
 
 Every gesture of the holder goes through the agent, except the grant (E-1): there is no page to
 browse playlists or history; YouTube already has one.

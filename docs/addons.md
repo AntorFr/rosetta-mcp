@@ -18,6 +18,7 @@ Un addon est un module de `src/rosetta/addons/` (hors fichiers préfixés `_`), 
 | [`transit`](#transit) | `machine` | `SNCF_API_KEY`, `IDFM_API_KEY` | — |
 | [`verbatim`](#verbatim) | `machine` | — | — |
 | [`withings`](#withings) | `user` | `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET` | `ROSETTA_WITHINGS_DATA` |
+| [`youtube`](#youtube) | `user` | — | `ROSETTA_YOUTUBE_DATA` |
 
 ## courrier
 
@@ -256,3 +257,27 @@ Données Withings de l'appelant : activité, mesures corporelles, sommeil, séan
 | `withings_measures` | Mesures Withings : poids, composition corporelle, tension, ECG, SpO2… Chaque pesée (ou prise de tension) rend un GROUPE de mesures prises ensemble — poids, masse grasse, masse musculaire, eau… — daté, avec sa valeur réelle et son unité. |
 | `withings_sleep` | Sommeil Withings : une synthèse par nuit (phases, score, respiration, ronflement). |
 | `withings_workouts` | Séances de sport enregistrées par Withings (marche, course, vélo, natation…). |
+
+## youtube
+
+Les playlists YouTube de l'appelant. Accord donné une fois au navigateur ; le jeton reste côté serveur. Rien de ce que rend YouTube n'est conservé.
+
+- **Identité** : `user`
+- **Variables requises** : aucune
+- **Autres variables** : optionnelles : `ROSETTA_YOUTUBE_DATA` (défaut `/data/youtube`), `TZ` ; `ROSETTA_EXTERNAL_URL` (du hub) est nécessaire à l'accord : sans elle, l'adresse à ouvrir et le retour de Google sont inutilisables.
+- **État** : variable `ROSETTA_YOUTUBE_DATA` (défaut `/data/youtube`) ; fichiers sous `$ROSETTA_YOUTUBE_DATA/` — voir `docs/donnees.md`.
+- **Client Google** : `$ROSETTA_YOUTUBE_DATA/client_secret.json`, à poser par l'administrateur (`README.md`) ; sans lui, « non provisionné ».
+- **Routes** : `GET /youtube/callback`, `GET /youtube/enroll`
+
+| Outil | Rôle |
+|---|---|
+| `playlist_list` | Les playlists du compte : identifiant, titre, visibilité, nombre de vidéos, par pages de 50. « À regarder plus tard » n'y figure pas : YouTube la ferme aux applications. |
+| `playlist_items` | Le contenu d'une playlist, dans l'ordre : identifiant d'entrée, position, adresse, titre, chaîne (nulle pour une vidéo retirée ou privée), par pages de 50. |
+| `playlist_create` | Crée une playlist (titre, description) : privée par défaut, `unlisted` ou `public` sur demande. |
+| `playlist_add` | Ajoute une vidéo (identifiant ou adresse) à la fin d'une playlist ; déjà présente, rien ne change. |
+| `playlist_remove` | Retire une entrée, ou une vidéo qui n'y figure qu'une fois ; plusieurs fois, rien n'est retiré et les entrées sont données. |
+| `video_search` | Cherche des vidéos sur YouTube : 10 au plus, adresse, titre, chaîne, date ; pas de page suivante. |
+
+Une playlist se désigne par son identifiant ou une adresse portant `list=`, jamais par son titre. « À regarder plus tard » (`WL`) est
+refusée. Aucun outil ne supprime ni ne renomme une playlist. Une écriture restée sans réponse n'est pas rejouée. Le quota du jour épuisé
+(celui des recherches est à part), la réponse dit l'heure de son retour (`retry_at`, minuit heure du Pacifique).

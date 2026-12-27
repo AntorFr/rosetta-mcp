@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text()
-SANS_MAIN = ["courrier", "git", "github", "postier", "quotas", "verbatim"]
+SANS_MAIN = ["courrier", "git", "github", "postier", "quotas", "verbatim", "youtube"]
 AVEC_MAIN = ["food", "google", "maps", "marees", "meteo", "trace", "transit", "withings"]
 
 
@@ -14,7 +14,7 @@ def _paragraphe():
     return m.group(0)
 
 
-def test_paragraphe_stdio_nomme_la_commande_et_les_six_exceptions():
+def test_paragraphe_stdio_nomme_la_commande_et_les_exceptions():
     p = _paragraphe()
     assert "`python -m rosetta.addons.maps`" in p
     for a in SANS_MAIN:
