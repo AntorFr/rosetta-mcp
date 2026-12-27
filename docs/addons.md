@@ -264,7 +264,7 @@ Les playlists YouTube de l'appelant. Accord donné une fois au navigateur ; le j
 
 - **Identité** : `user`
 - **Variables requises** : aucune
-- **Autres variables** : optionnelles : `ROSETTA_YOUTUBE_DATA` (défaut `/data/youtube`), `ROSETTA_EXTERNAL_URL`, `TZ`.
+- **Autres variables** : optionnelles : `ROSETTA_YOUTUBE_DATA` (défaut `/data/youtube`), `TZ` ; `ROSETTA_EXTERNAL_URL` (du hub) est nécessaire à l'accord : sans elle, l'adresse à ouvrir et le retour de Google sont inutilisables.
 - **État** : variable `ROSETTA_YOUTUBE_DATA` (défaut `/data/youtube`) ; fichiers sous `$ROSETTA_YOUTUBE_DATA/` — voir `docs/donnees.md`.
 - **Client Google** : `$ROSETTA_YOUTUBE_DATA/client_secret.json`, à poser par l'administrateur (`README.md`) ; sans lui, « non provisionné ».
 - **Routes** : `GET /youtube/callback`, `GET /youtube/enroll`

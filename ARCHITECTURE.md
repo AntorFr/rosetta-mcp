@@ -72,7 +72,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 
 - **Authentication**: the hub is an OAuth 2.1 resource server. Everything but `/health` and
   `/.well-known/*` (and the `open_paths` of addons, guarded by the ingress forwardAuth
-  instead) needs a valid JWT: algorithms `RS256`, `PS256`, `ES256`, `EdDSA`; issuer in
+  instead, and the anonymous catalogue window, AD-doc-3) needs a valid JWT: algorithms `RS256`, `PS256`, `ES256`, `EdDSA`; issuer in
   `ROSETTA_ISSUER` or `ROSETTA_TRUSTED_ISSUERS`; audience `ROSETTA_AUDIENCE` (default the
   external URL), or `<audience>/<addon>` on that addon's mount only. Keys are fetched lazily
   per issuer, so the hub boots when an IdP is down. `ROSETTA_ISSUER` and
@@ -116,7 +116,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 
 #### Secrets and logs
 
-- Reviewed: what leaves the hub without identity (`/health`, `/`) and the files that hold
+- Reviewed: what the hub says about itself (`/health` without identity, `/` behind the token) and the files that hold
   user credentials and the signing key of the OAuth `state`.
 - Threat: an addon exception message (a path, an internal address, a piece of
   configuration) served to anyone through `/health`; credential files readable by other
@@ -177,7 +177,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   (the attestation of the suite gates the build, AD-preuve-1; before that AD-outillage-2); manifests live in `AntorFr/k8s-home-lab`
   (not touched here, AD-1).
 - Single replica: the rotating refresh tokens of `github` and `withings`, the sliding
-  windows of `food` and `postier` are in-process state (AD-doc-18).
+  windows of `food` and `postier` are in-process state (AD-doc-18), as are the rotating refresh tokens of `quotas` and the
+  per-holder write locks of `youtube` (AD-playlists-5).
 
 ## Decisions
 
@@ -230,7 +231,7 @@ recommendation. Reversed if a measured first run shows few errors.
 ### AD-7 — Findings that change behaviour become recommendations
 Hard-coded personal contacts in default User-Agents (`contact@antor.fr`), the undocumented
 Anthropic endpoint of `quotas`, unpinned `yt-dlp`, base image not pinned by digest,
-Actions pinned by tag: each is to be written in `docs/recommandations.md` (R-1 to R-11, all `open`; state and
+Actions pinned by tag: each is to be written in `docs/recommandations.md` (R-1 to R-11; state and
 how to extend it: AD-recommandations-1) with options and a recommendation. None is applied in this epic, because changing a default or a pin is a
 visible change the operator owns.
 
@@ -512,8 +513,8 @@ two of the playlists exist today).
   In `k8s-home-lab`, last: the four browser routes on the SSO ingress, the door of the addon in the gateway and its
   policy. They change who can reach what: they are the operator's. The image tag is no gesture of this epic: Renovate raises it there once the
   `v*` tag of this repository has published the image; the operator merges the door after that, `/health` listing `youtube`. Until then the addon is mounted but unreachable
-  through the gateway. Saving: the volume's, nothing new; a loss is recoverable (`docs/donnees.md`). Seeing that it works: `/health` for the
-  addon, `history_status` for one's own collection; the log says, per export, its state and counts, never a title nor an address.
+  through the gateway. Saving: the volume's, nothing new; a loss is recoverable (`docs/donnees.md`). Seeing that it works: a tool call for the
+  playlists (`/health` shows the addon `ok` even without its client file), `history_status`, once built, for one's own collection; the log says, per export, its state and counts, never a title nor an address.
 - **Security**: the threat is that a person's viewing history, which says a great deal about them, reaches somebody
   else. Against it: machine identities refused, one file per holder in `0600`, nothing in the logs or `/health` (B-18), the credentials never
   returned (I-1). A prompt injected into a video title reaches the calling agent as data: the gateway arbitrates the writes. The archive address
@@ -950,7 +951,8 @@ for all platforms (`uv pip compile pyproject.toml --universal --generate-hashes 
 requirements.lock`; the command is written at the head of the file). The `Dockerfile` build
 stage installs `pip install --no-cache-dir --require-hashes -r requirements.lock`, then
 `pip install --no-cache-dir --no-deps .` for Rosetta itself: two builds of one commit install
-the same files, and a version or a file nobody locked fails the build instead of entering it. The
+the same files, and a version or a file nobody locked does not enter it (a dependency
+added to `pyproject.toml` alone is left out of the image: `tests/test_dependances.py` is what catches it). The
 `dev` extra is not locked (the tests are not what holds the credentials), but the suite plays on the
 locked production versions (AD-rouge-rosetta-mcp-1-1). `pyproject.toml` keeps
 floors (`>=`) for the direct dependencies, raised to the locked versions, and loses the `mcp<2`
@@ -1015,7 +1017,7 @@ Rejected: relying on `mcp` 2.x's default (a library default is not Rosetta's ref
 with the library); a limit on `/git/` (changes the push of large packs).
 
 ### AD-dependances-5 — The enrolment ticket carries any identifier exactly, and serves once
-`sign_state` / `verify_state` (`addons/_common.py`) are the one codec of google and withings
+`sign_state` / `verify_state` (`addons/_common.py`) are the one codec of google and withings (and, since, of `youtube`, AD-playlists-1)
 (AD-nettoyage-2). Today the signed payload is `<expiry>.<sub>` split on dots, so a connection
 identifier holding a dot (`jean.dupont`) is cut wrong and the enrolment is refused. The ticket is
 re-encoded so that the identifier is delimited unambiguously (the identifier encoded, or a

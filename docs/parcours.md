@@ -171,7 +171,8 @@ This gesture is a command, not a screen: it is the operator's, done once.
 
 ### P-8 — Put it in service (the operator, once)
 Needs: B-14.
-1. He places the OAuth client file on the volume.
+1. In the Google console, he creates the OAuth client and enables YouTube Data API v3 (`README.md`, "YouTube: the
+   playlists"), then places the client file on the volume.
 2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
 3. He follows P-6. `/health` shows `youtube` as `ok` even without the client file: it is E-1 (« Configuration absente ») or a
    tool answering « non provisionné » that says the file is missing or unreadable.

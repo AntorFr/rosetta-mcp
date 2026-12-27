@@ -91,7 +91,7 @@ No `state.key` file: the `state` of the GitHub OAuth flow is signed with a key d
 
 `google` and `withings`: `base64url(expiry.nonce.base64url(sub).sig)`, SHA-256 hexdigest over `expiry.nonce.base64url(sub)`, valid 600 s, key in `state.key`; the identifier is encoded so any identifier (dots included) comes back unchanged. The ticket serves once: the callback records its `nonce` in `state_nonces.json` (above) after a good check, and a second presentation gets the same 400 page as an expired one. Tickets of the old format (`expiry.sub.sig`) are refused.
 `github`: `base64url(sub|timestamp|sig)`, digest truncated to 32 hex characters, valid 600 s.
-Neither ticket is persisted (only the used nonces of google and withings are); changing either format invalidates the states in flight.
+Neither ticket is persisted (only the used nonces of google, withings and youtube are); changing either format invalidates the states in flight.
 
 The four stores (google, withings, quotas, github) are read and written as before `rosetta-dependances`; `state_nonces.json` is the only new file, in google and withings.
 

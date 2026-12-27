@@ -230,7 +230,7 @@ token validation, for local development only. With no secrets set, `/health`
 answers `degraded` and names the addons whose variables are missing: the expected state of a
 bare local start. `tests/test_surface.py` pins the tools, routes, health and environment
 variables read by the code against `tests/surface.json`; after an intended change, rewrite the snapshot with
-`python tests/test_surface.py --write` and review the diff.
+`.venv/bin/python tests/test_surface.py --write` and review the diff.
 
 To try the `youtube` addon without Google or any secret, start its stub hub (the real hub with token checks, a fake Google
 behind the addon; `tests/`, so not in the image), then open `http://127.0.0.1:8300/bouchon`, which lists the states of the
