@@ -326,7 +326,7 @@ def write_user(path: str, record: dict) -> None:
     os.replace(tmp, path)
 
 
-# --- `state` OAuth signé (google, withings) -------------------------------
+# --- `state` OAuth signé (google, withings, youtube) ----------------------
 # Format `expiry.nonce.sub.sig` : `nonce` hexadécimal aléatoire, `sub` encodé en base64
 # url-safe (donc sans point : un identifiant `jean.dupont` ressort à l'identique), le tout
 # en base64 url-safe ; la signature (HMAC SHA-256 complet) couvre `expiry.nonce.sub`.

@@ -396,7 +396,7 @@ shared by all holders: 10,000 units a day, a write costs 50, a list 1; searches 
 
 ### AD-17 — The identity bridge is shared by `youtube`
 Binds: B-14, B-18. Prevents: a delegated token (opaque subject only) seeing "no grant" for a holder who has one.
-Rule: the subject is resolved as in `google` (AD-doc-6, whose "only `google` is wired" this extends), by one helper in `_common.py` used by both; the
+Rule: the subject is resolved as in `google` (AD-doc-6, whose identity bridge this extends to `youtube`), by one helper in `_common.py` used by both; the
 bridge file is the addon's own.
 
 ### AD-essai-1 — Where the trial's code lives
@@ -577,7 +577,7 @@ A withdrawn or private video stays in the list, with the title YouTube gives it 
 ### AD-playlists-5 — Writes: look first, never replayed alone
 Binds: B-12, AD-16. Prevents: a double after a cut, a wrong copy removed.
 Rule: `playlist_add` asks for the entries of that video in that playlist, and inserts only if there is none; YouTube's own `videoAlreadyInPlaylist` is also "déjà présente". `playlist_remove` by video asks for the same entries: none, `absente`; one,
-removed; several, refused with their `entry` and `position`. By entry, it reads the entry first and refuses if it is not of the playlist given. An entry gone in between is `absente`, not an error. The writes of one holder pass one at a time within the hub.
+removed; several, refused with their `entry` and `position`. By entry, it reads the entry first. If the entry is not found, or is of another playlist, it then asks YouTube to list the playlist given, so that one it does not know or does not let the holder read is said as such (below); else an entry not found is `absente`, and one of another playlist is refused. An entry gone in between is `absente`, not an error. The writes of one holder pass one at a time within the hub.
 Rule: no write is replayed by the addon after a network failure or a 5xx (the renewal of AD-playlists-2 excepted: a 401 has written nothing). The answer then says it may have been done, and what to do: for an addition or a removal, call again, it is harmless;
 for a creation, look at `playlist_list` first, because calling again could make a second playlist.
 A playlist YouTube does not know, or that belongs to somebody else, is said in those words, without Google's jargon.
