@@ -3,7 +3,7 @@
 Rosetta has no shared database. Its state is a set of **per-subject files** written by the
 user-data addons, under a volume; the watch history of `youtube`, not built yet, is to be one small SQLite file per
 subject (last section, which also holds the playlists grant of `youtube`). Everything below, that section excepted, is
-read from the code (`src/rosetta/addons/_common.py` and the four addons); a field the
+read from the code (`src/rosetta/addons/_common.py` and the addons that write them); a field the
 code does not write is not listed.
 
 | Store | Env override | Default path | Written by | Content |
@@ -19,6 +19,9 @@ both username and IdP `sub` teaches an identity bridge so a `sub`-only token res
 the same file; machine tokens are refused (403) on `identity = "user"` addons.
 
 ## Common to the four stores
+
+`youtube` names and protects its `users/<safe>.json` the same way (`user_file`, `write_user`: mode `0600`, atomic) and uses
+the same identity bridge; its record has its own shape (last section).
 
 - **File name**: `<data dir>/users/<safe>.json`, where `<safe>` (`safe()` in `_common.py`)
   is the subject unchanged when it only holds `[A-Za-z0-9_.-]` and at most 64 characters.

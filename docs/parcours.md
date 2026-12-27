@@ -6,7 +6,7 @@
 > the end of the page, describes the `youtube` addon.
 > `docs/recommandations.md`, cited below, was written by the recommendations slice (R-1 to R-11).
 
-Rosetta is a modular MCP hub (see `ARCHITECTURE.md`). This document covers the
+Rosetta is a modular MCP hub (see `ARCHITECTURE.md`). The first part of this document covers the
 **quality epic** `rosetta-qualite`: bringing the repository to the SDLC chain
 standard **without any functional change**. Product behaviour is described in
 `README.md` and `docs/addons.md`; it is not redesigned here.
@@ -173,7 +173,8 @@ This gesture is a command, not a screen: it is the operator's, done once.
 Needs: B-14.
 1. He places the OAuth client file on the volume.
 2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
-3. He reads `/health`: `youtube` is `ok`; he then follows P-6.
+3. He follows P-6. `/health` shows `youtube` as `ok` even without the client file: it is E-1 (« Configuration absente ») or a
+   tool answering « non provisionné » that says the file is missing or unreadable.
 
 The image that carries the addon is already running by then: it follows the release by itself (`ARCHITECTURE.md`, "Deployment, security and stub of `youtube`").
 These gestures are files, not screens. **Failure**: the client file is missing → every tool answers "not provisioned", the rest of the hub is unaffected.

@@ -83,8 +83,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 - **Failures**: 401 carries `WWW-Authenticate` pointing at the RFC 9728 metadata, except
   under `/git/` where it is `Basic realm="rosetta"` (see AD-doc-4).
 - **Secrets**: provider keys come from the environment (`required_env`), user credentials
-  from per-subject files created mode 600, written atomically; none is returned in a tool
-  answer (I-1).
+  from per-subject files created mode 600, written atomically except by `google` and `github`
+  (`docs/donnees.md`); none is returned in a tool answer (I-1).
 - **Network**: no TLS here, the ingress terminates it; the container listens on 8200.
 
 #### Identity gate
@@ -167,7 +167,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 ### Deployment
 
 - Multi-stage `Dockerfile`: a `python:3.12-slim` build stage installs the package into a
-  virtualenv (`/opt/venv`) from `pyproject.toml` and `src`; the runtime stage copies only the
+  virtualenv (`/opt/venv`), `requirements.lock` first (`--require-hashes`), then the package from
+  `pyproject.toml` and `src` (`--no-deps`, AD-dependances-1); the runtime stage copies only the
   venv, runs as non-root user `rosetta` (uid 1000), exposes 8200, and starts
   `uvicorn rosetta.main:app --host 0.0.0.0 --port 8200`.
 - `HEALTHCHECK` GETs `/health` on 127.0.0.1:8200 (unauthenticated by design, also the
@@ -467,6 +468,9 @@ through module-level hooks as elsewhere in the package (a test may also lower a 
 
 ### Interfaces of `youtube`
 
+Both halves as designed. Built today: the six playlist tools and the two playlists routes; `history_search`,
+`history_status` and the two history routes are not in the code yet.
+
 Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`, `from` and `to` both included.
 
 | Tool | Takes | Returns |
@@ -499,7 +503,8 @@ Champs inconnus : aucun
 Visionnages estimés : 41 378 (adresse watch ou shorts, sans details). Le plus ancien : 2014-03-02.
 ```
 
-Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the SSO of the ingress. No other route.
+Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the SSO of the ingress. No other route (only the
+two of the playlists exist today).
 
 ### Deployment, security and stub of `youtube`
 
@@ -648,7 +653,7 @@ in the task review. Rejected: unifying the variants — it changes a visible val
   extracted as `current_subject()` in `_common`; withings also carried a copy of `remote_user`
   (`_remote_user`), now in `_common`. google's `_current_sub()` **stays**: it is not a copy
   (it calls `bridge_learn` and falls back on the identity bridge / the existing file), so
-  extracting it would change behaviour.
+  extracting it would change behaviour. Since AD-17, its body is `bridged_subject` in `_common`, shared with `youtube`.
 - **Time zone and paging**: the `TZ` lookups differ in fallback (str / `ZoneInfo` / UTC /
   empty-string handling) and no paging helper is duplicated (the `nextPageToken` match is a
   comment). Not extracted; the review records the check so the family is not re-opened.
@@ -759,8 +764,8 @@ A per-subject store is keyed on `preferred_username` (the only identity the ingr
 arrives as latin-1 and both go through NFC, because one byte of difference files a credential
 under a key no call will match. A delegation token carries only the opaque `sub`: the identity
 bridge (`identity_bridge.json`, learnt from any verified token carrying both claims, last write
-wins, self-repairing after an IdP storage reset) maps it back. Only `google` is wired to the
-bridge. Rejected: keying the store on `sub` (enrolment cannot know it).
+wins, self-repairing after an IdP storage reset) maps it back. `google` and `youtube` (AD-17)
+are wired to the bridge. Rejected: keying the store on `sub` (enrolment cannot know it).
 
 ### AD-doc-7 — `google`: drafts first; send and delete exist because a gateway arbitrates
 Until v0.27 "no sending, no deletion" was structural (no tool). It is now policy: a gateway
@@ -908,7 +913,7 @@ owner is an error, never a guess.
 wherever it runs best). (1) The suite is declared in `.sdlc.yaml` (`tests:` — `commande`
 `scripts/suite-attestee.sh`, `rapport` `resultats.xml`, `format` `junit`, `delai` `15m`; the
 pytest alone measured 70 s on a pod, the whole command 4 min 21 s with a cold virtualenv; `delai` covers the latter). Two optional fields
-complete it: `local` (the local level, equal to `commande`: 1092 tests, the slowest 3.5 s, no
+complete it: `local` (the local level, equal to `commande`: the slowest test 3.5 s, no
 slow class to exclude) and `rejouer` (`scripts/rejouer.sh {tests}`, which replays only the
 named tests, same JUnit report, no lint or coverage, error on an unknown name). The script
 builds a virtualenv, installs `requirements.lock` (`--require-hashes`, as the image does), then
