@@ -499,3 +499,36 @@ def test_un_retour_apres_plus_de_dix_minutes_est_un_lien_expire(maison, monkeypa
         page = maison.navigateur("/youtube/callback", "camille", **retour)
     assert (page.status_code, carte(page.text)[0]) == (400, "Lien expiré")
     assert not maison.fiche("camille").exists()
+
+
+# ---------- retrait par entrée : la playlist donnée est inconnue, ou d'autrui (B-12, AD-playlists-5) ----------
+
+INCONNUE = r"inconnu|ne connaît pas"
+D_AUTRUI = r"autrui|quelqu'un d'autre|un autre compte|pas la vôtre|pas à vous|pas les vôtres"
+
+
+@pytest.mark.parametrize("qui,liste,entree,mots", [
+    ("camille", "PL-inventee-nulle-part", "E-nulle-part", INCONNUE),  # rien n'existe
+    ("camille", "PL-inventee-nulle-part", "E-2", INCONNUE),           # l'entrée est à elle, la playlist n'existe pas
+    ("dominique", "PL-pain", "E-nulle-part", D_AUTRUI),              # la playlist est celle de Camille
+    ("dominique", "PL-pain", "E-2", D_AUTRUI),                       # la playlist et l'entrée sont celles de Camille
+], ids=["inconnue", "inconnue-entree-a-soi", "autrui", "autrui-et-son-entree"])
+def test_un_retrait_par_entree_dit_la_playlist_inconnue_ou_d_autrui(lance, qui, liste, entree, mots):
+    lance.accorder("camille")
+    lance.accorder("dominique")
+    rendu = lance.outil("playlist_remove", qui, playlist=liste, entry=entree)
+    assert set(rendu) == {"error"}, rendu  # ni « absente », ni « retirée »
+    assert re.search(mots, rendu["error"], re.I), rendu["error"]
+    for jargon in ("playlistNotFound", "playlistItemsNotAccessible", "playlistItemNotFound", "403", "404"):
+        assert jargon not in rendu["error"]
+    # les mêmes mots que pour un retrait par vidéo dans cette playlist
+    assert rendu == lance.outil("playlist_remove", qui, playlist=liste, video=LEVAIN)
+    assert [e["entry"] for e in lance.outil("playlist_items", playlist="PL-pain")["items"]] == ["E-1", "E-2", "E-3"]
+
+
+def test_un_retrait_d_une_entree_disparue_d_une_playlist_a_soi_est_absente(lance):
+    lance.accorder()
+    assert lance.outil("playlist_remove", playlist="PL-pain", entry="E-2")["status"] == "retirée"
+    assert lance.outil("playlist_remove", playlist="PL-pain", entry="E-2")["status"] == "absente"
+    assert lance.outil("playlist_remove", playlist="PL-pain", entry="E-nulle-part")["status"] == "absente"
+    assert [e["entry"] for e in lance.outil("playlist_items", playlist="PL-pain")["items"]] == ["E-1", "E-3"]
