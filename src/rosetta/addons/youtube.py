@@ -586,8 +586,15 @@ async def playlist_remove(playlist: str, entry: str = "", video: str = "") -> di
             if error:
                 return error
             found = data.get("items") or []
-            if found and dig(found[0], "snippet", "playlistId") != playlist_id:
-                return {"error": "cette entrée n'est pas de cette playlist, rien n'a été retiré."}
+            if not found or dig(found[0], "snippet", "playlistId") != playlist_id:
+                # The entry says nothing of the playlist given: YouTube is asked whether it knows it
+                # and lets this holder read it, before anything is answered about it.
+                _, error = await _youtube("playlist_remove", "GET", "/playlistItems", params={
+                    "part": "snippet", "playlistId": playlist_id, "maxResults": 1})
+                if error:
+                    return error
+                if found:
+                    return {"error": "cette entrée n'est pas de cette playlist, rien n'a été retiré."}
         if not found:
             return answer("absente", {})
         data, error = await _youtube(
