@@ -55,6 +55,7 @@ from urllib.parse import quote, urlencode
 import httpx
 from starlette.responses import HTMLResponse, RedirectResponse
 
+from . import _google_oauth
 from ._common import (
     bridged_subject,
     dig,
@@ -1308,6 +1309,10 @@ async def enroll(request):
 
 
 async def callback(request):
+    # The one return address of the house: a grant begun by another addon goes back to it.
+    borrowed = await _google_oauth.finish_borrowed(request)
+    if borrowed is not None:
+        return borrowed
     state = request.query_params.get("state", "")
     code = request.query_params.get("code")
     sub = _verify_state(state)

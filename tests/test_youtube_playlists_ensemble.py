@@ -310,7 +310,7 @@ def test_un_code_de_google_qui_n_en_est_pas_un_ne_s_affiche_pas(lance):
     with lance.navigateur("camille") as nav:
         retour = lance.consentement(nav)["Faire échouer Google"]
         etat = parse_qs(urlsplit(retour).query)["state"][0]
-        page = nav.get("/youtube/callback", params={"error": "<script>alert(1)</script>", "state": etat})
+        page = nav.get("/google/callback", params={"error": "<script>alert(1)</script>", "state": etat})
     assert page.status_code == 502
     assert "<script>" not in page.text and "alert(1)" not in page.text
     assert carte(page.text)[1] == "Rien n'a été changé. Réessayer plus tard. Code : inconnu."
@@ -496,7 +496,7 @@ def test_un_retour_apres_plus_de_dix_minutes_est_un_lien_expire(maison, monkeypa
     maintenant = time.time
     with monkeypatch.context() as plus_tard:
         plus_tard.setattr(time, "time", lambda: maintenant() + 601)
-        page = maison.navigateur("/youtube/callback", "camille", **retour)
+        page = maison.navigateur("/google/callback", "camille", **retour)
     assert (page.status_code, carte(page.text)[0]) == (400, "Lien expiré")
     assert not maison.fiche("camille").exists()
 

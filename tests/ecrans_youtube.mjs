@@ -51,7 +51,7 @@ for (const largeur of [390, 1280]) {
     for (const [geste, titre, code] of [["Accepter", "Playlists ouvertes", 200], ["Refuser", "Accord non donné", 400]]) {
       await page.goto(`${base}/youtube/enroll`);
       const [reponse] = await Promise.all([
-        page.waitForResponse((r) => r.url().includes("/youtube/callback")),
+        page.waitForResponse((r) => r.url().includes("/google/callback")),
         page.getByRole("link", { name: geste, exact: true }).click(),
       ]);
       attendu(reponse.status() === code, `E-1 ${geste} ${largeur} ${theme} : HTTP ${reponse.status()}`);
