@@ -433,3 +433,67 @@ def test_les_interrupteurs_de_quota_du_hub_simule(hub_simule):
         assert outil("video_search", words="levain")["videos"]
         assert outil("playlist_items", playlist="PL-pain")["total"] == 3
         navigateur.get("/bouchon/retirer/camille")
+
+
+# ---------- retrait par entrée : la playlist donnée (AD-playlists-5) ----------
+
+@pytest.mark.parametrize("qui,playlist_donnee,entree,dit", [
+    ("dominique", "PL-pain", "E2", "appartient à quelqu'un d'autre"),
+    ("dominique", "PL-inconnue", "E2", "ne connaît pas cette playlist"),
+    ("dominique", "PL-pain", "E-nulle", "appartient à quelqu'un d'autre"),
+    ("camille", "PL-inconnue", "E2", "ne connaît pas cette playlist"),
+    ("camille", "PL-inconnue", "E-nulle", "ne connaît pas cette playlist"),
+])
+def test_par_entree_une_playlist_inconnue_ou_d_autrui_est_dite(m, qui, playlist_donnee, entree, dit):
+    m.google.entries["PL-pain"] = [entry("E1", LEVAIN), entry("E2", SEIGLE)]
+    m.accorder("dominique")
+    m.google.requests.clear()
+    reponse = appel(m, "playlist_remove", qui, playlist=playlist_donnee, entry=entree)
+    assert set(reponse) == {"error"}
+    assert dit in reponse["error"]
+    assert "DELETE" not in methodes(m)
+    assert [e["id"] for e in m.google.entries["PL-pain"]] == ["E1", "E2"]
+
+
+@pytest.mark.parametrize("contenu", [[], [("E1", LEVAIN)]])
+def test_par_entree_disparue_d_une_playlist_a_soi_la_reponse_est_absente(m, contenu):
+    m.google.entries["PL-pain"] = [entry(*e) for e in contenu]
+    reponse = appel(m, "playlist_remove", playlist="PL-pain", entry="E-nulle")
+    assert reponse == {"status": "absente", "entry": "E-nulle", "url": None, "title": None}
+    assert "DELETE" not in methodes(m)
+
+
+def test_par_entree_d_autrui_dans_sa_propre_playlist_rien_n_est_dit_ni_retire(m):
+    m.google.entries["PL-pain"] = [entry("E1", LEVAIN)]
+    m.google.playlists["dominique"] = [playlist("PL-velo", "Vélo inventé", "private", 0)]
+    m.accorder("dominique")
+    reponse = appel(m, "playlist_remove", "dominique", playlist="PL-velo", entry="E1")
+    assert reponse == {"status": "absente", "entry": "E1", "url": None, "title": None}
+    assert "DELETE" not in methodes(m)
+    assert [e["id"] for e in m.google.entries["PL-pain"]] == ["E1"]
+
+
+@pytest.mark.parametrize("panne,dit", [
+    ((500, youtube_error(500, "backendError")[1]), "réessayer plus tard"),
+    ((403, youtube_error(403, "quotaExceeded")[1]), "quota du jour"),
+    (None, "réessayer plus tard"),
+])
+@pytest.mark.parametrize("entree", ["E-nulle", "E9"])
+def test_par_entree_si_la_playlist_ne_se_lit_pas_la_reponse_n_est_ni_absente_ni_un_verdict(
+        m, monkeypatch, panne, dit, entree):
+    m.google.entries["PL-voile"] = [entry("E9", LEVAIN)]
+    normal = m.google._youtube
+
+    def youtube(request):
+        if "playlistId" not in request.url.params:
+            return normal(request)
+        if panne is None:
+            raise httpx.ReadTimeout("coupure inventée", request=request)
+        return httpx.Response(panne[0], json=panne[1])
+
+    monkeypatch.setattr(m.google, "_youtube", youtube)
+    reponse = appel(m, "playlist_remove", playlist="PL-pain", entry=entree)
+    assert "status" not in reponse
+    assert dit in reponse["error"] and "pas de cette playlist" not in reponse["error"]
+    assert "peut-être" not in reponse["error"]  # rien n'a été écrit
+    assert "DELETE" not in methodes(m)
