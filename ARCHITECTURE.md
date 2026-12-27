@@ -571,7 +571,7 @@ Rule: a playlist is designated by its identifier or by an address bearing `list=
 | `playlist_remove` | `playlist`, then `entry=""` or `video=""`, one and only one | `status` `retirée` or `absente`; `entry`, `url`, `title` |
 | `video_search` | `words` | `videos`, 10 at most: `url`, `title`, `channel`, `published` |
 
-`playlist_remove` answering `absente` has a null `url` and `title` by entry, a null `entry` and `title` by video. Its refusal of a video present several times carries `error` and `entries`, a list of `entry` and `position`.
+`playlist_remove` answering `absente` because the look-up finds nothing has a null `url` and `title` by entry, a null `entry` and `title` by video; for an entry gone between the look-up and the removal, they are filled. Its refusal of a video present several times carries `error` and `entries`, a list of `entry` and `position`.
 
 Pages are of 50; `next_page` is null on the last one, and otherwise the value to give back as `page`; the description of the tool says so. `url` is always `https://www.youtube.com/watch?v=<id>`, the form `verbatim` accepts.
 A withdrawn or private video stays in the list, with the title YouTube gives it and `channel` null: its entry can still be removed. Titles of `video_search`, which YouTube returns with HTML entities, are decoded.
