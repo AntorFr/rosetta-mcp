@@ -95,6 +95,7 @@ def build(port: int):
                      "ddddddddddd": video("Nœud de chaise", "Matelot inventé")}
     google.entries["PL-pain"] = [entry("E-1", "aaaaaaaaaaa"), entry("E-2", "ccccccccccc"), entry("E-3", "aaaaaaaaaaa")]
     google.entries["PL-voile"] = [entry(f"E-voile-{n}", "ddddddddddd") for n in range(1, 13)]
+    google.entries["PL-jardin"] = [entry("E-jardin", "bbbbbbbbbbb")]
 
     def handle(request: httpx.Request) -> httpx.Response:
         google.time = time.time()
