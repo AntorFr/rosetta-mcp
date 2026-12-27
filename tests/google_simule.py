@@ -14,10 +14,20 @@ For the `youtube` addon (`install` covers it: the addon falls back on the transp
     google.withdraw("camille")             # the grant is removed at Google
     google.no_channel.add("camille")       # a Google account without a YouTube channel
     google.youtube_error = youtube_error(403, "accessNotConfigured")
+
+Playlist content, search and writes; like YouTube, it accepts doubles:
+
+    google.videos["aaaaaaaaaaa"] = video("Le levain", "Fournil inventé")    # what /search finds and /playlistItems takes
+    google.videos["bbbbbbbbbbb"] = video("Deleted video", None)             # a withdrawn video: no channel, not found by search
+    google.entries["PL1"] = [entry("E1", "aaaaaaaaaaa")]                   # the content of a playlist, in order
+    google.quota_spent = True          # the daily allowance, except searches
+    google.search_quota_spent = True   # the searches' own
+    google.unanswered_writes = True    # a write is done, then its answer is lost
 """
 
 from __future__ import annotations
 
+import html
 import http.client
 import json
 import time
@@ -43,6 +53,16 @@ def playlist(identifier: str, title: str, visibility: str = "private", count: in
     """A playlist as the YouTube Data API describes it."""
     return {"id": identifier, "snippet": {"title": title}, "status": {"privacyStatus": visibility},
             "contentDetails": {"itemCount": count}}
+
+
+def video(title: str, channel: str | None = "Chaîne inventée", published: str = "2025-11-02T08:00:00Z") -> dict:
+    """A video of the fake; without a channel, a withdrawn one."""
+    return {"title": title, "channel": channel, "published": published}
+
+
+def entry(identifier: str, video_id: str) -> dict:
+    """An entry of a playlist."""
+    return {"id": identifier, "video": video_id}
 
 
 def youtube_error(status: int, reason: str, message: str = "inventé") -> tuple[int, dict]:
@@ -81,6 +101,12 @@ class GoogleSimule:
         self.opened: list[str] = []
         # YouTube Data: one Google account per name
         self.playlists: dict[str, list[dict]] = {}
+        self.entries: dict[str, list[dict]] = {}  # playlist -> its entries, see `entry`
+        self.videos: dict[str, dict] = {}  # identifier -> see `video`
+        self.quota_spent = False
+        self.search_quota_spent = False
+        self.unanswered_writes = False
+        self.created = 0  # playlists and entries written so far
         self.no_channel: set[str] = set()
         self.no_refresh_token = False  # the code exchange gives no lasting token
         self.youtube_error: tuple[int, dict] | None = None  # answered to every YouTube call, see `youtube_error`
@@ -204,18 +230,105 @@ class GoogleSimule:
         account = self.accounts[token]
         if account in self.no_channel:
             return refused(401, "youtubeSignupRequired")
-        if request.method != "GET" or request.url.path != "/youtube/v3/playlists" or request.url.params.get("mine") != "true":
+        path = request.url.path.removeprefix("/youtube/v3")
+        params = request.url.params
+        if self.search_quota_spent if path == "/search" else self.quota_spent:
+            return refused(403, "quotaExceeded")
+        if (request.method, path) == ("GET", "/playlists") and params.get("mine") == "true":
+            return self._page(request, self.playlists.get(account, []))
+        if (request.method, path) == ("GET", "/search"):
+            return self._search(request)
+        if (request.method, path) == ("POST", "/playlists"):
+            sent = json.loads(request.content)
+            self.created += 1
+            made = playlist(f"PL-neuve-{self.created}", sent["snippet"]["title"], sent["status"]["privacyStatus"])
+            made["snippet"]["description"] = sent["snippet"].get("description", "")
+            self.playlists.setdefault(account, []).append(made)
+            self.entries[made["id"]] = []
+            return self._written(request, made)
+        if path != "/playlistItems":
             return refused(404, "notFound")
-        everything = self.playlists.get(account, [])
+
+        mine = {item["id"]: item for item in self.playlists.get(account, [])}
+        others = {item["id"] for owned in self.playlists.values() for item in owned} - set(mine)
+
+        def not_mine(identifier: str) -> httpx.Response:
+            return refused(403, "playlistItemsNotAccessible") if identifier in others else refused(404, "playlistNotFound")
+
+        def counted(identifier: str) -> None:
+            mine[identifier]["contentDetails"]["itemCount"] = len(self.entries[identifier])
+
+        holding = {item["id"]: identifier for identifier in mine for item in self.entries.get(identifier, [])}
+        if request.method == "GET" and "id" in params:
+            identifier = holding.get(params["id"])
+            found = [e for e in self._items(identifier) if e["id"] == params["id"]] if identifier else []
+            return httpx.Response(200, json={"items": found})
+        if request.method == "GET":
+            identifier = params.get("playlistId", "")
+            if identifier not in mine:
+                return not_mine(identifier)
+            items = self._items(identifier)
+            if "videoId" in params:
+                items = [e for e in items if e["contentDetails"]["videoId"] == params["videoId"]]
+            return self._page(request, items)
+        if request.method == "POST":
+            sent = json.loads(request.content)["snippet"]
+            identifier, video_id = sent["playlistId"], sent["resourceId"]["videoId"]
+            if identifier not in mine:
+                return not_mine(identifier)
+            if video_id not in self.videos:
+                return refused(404, "videoNotFound")
+            self.created += 1
+            added = entry(f"entree-neuve-{self.created}", video_id)
+            self.entries.setdefault(identifier, []).append(added)
+            counted(identifier)
+            return self._written(request, self._items(identifier)[-1])
+        if request.method == "DELETE":
+            identifier = holding.get(params.get("id", ""))
+            if not identifier:
+                return refused(404, "playlistItemNotFound")
+            self.entries[identifier] = [e for e in self.entries[identifier] if e["id"] != params["id"]]
+            counted(identifier)
+            return self._written(request, None)
+        return refused(404, "notFound")
+
+    def _written(self, request: httpx.Request, body: dict | None) -> httpx.Response:
+        if self.unanswered_writes:
+            raise httpx.ReadTimeout("réponse perdue", request=request)
+        return httpx.Response(204) if body is None else httpx.Response(200, json=body)
+
+    def _items(self, identifier: str) -> list[dict]:
+        """The entries of a playlist as the API describes them."""
+        items = []
+        for position, held in enumerate(self.entries.get(identifier, [])):
+            known = self.videos.get(held["video"], video("Deleted video", None))
+            snippet = {"playlistId": identifier, "position": position, "title": known["title"],
+                       "resourceId": {"kind": "youtube#video", "videoId": held["video"]}}
+            if known["channel"]:
+                snippet["videoOwnerChannelTitle"] = known["channel"]
+            items.append({"id": held["id"], "snippet": snippet, "contentDetails": {"videoId": held["video"]}})
+        return items
+
+    def _page(self, request: httpx.Request, everything: list[dict]) -> httpx.Response:
         size = int(request.url.params.get("maxResults", 5))
         page = request.url.params.get("pageToken", "page-0")
         if not page.startswith("page-") or not page[5:].isdigit():
-            return refused(400, "invalidPageToken")
+            return httpx.Response(400, json=youtube_error(400, "invalidPageToken")[1])
         start = int(page[5:])
         body = {"items": everything[start:start + size], "pageInfo": {"totalResults": len(everything), "resultsPerPage": size}}
         if start + size < len(everything):
             body["nextPageToken"] = f"page-{start + size}"
         return httpx.Response(200, json=body)
+
+    def _search(self, request: httpx.Request) -> httpx.Response:
+        words = request.url.params.get("q", "").casefold().split()
+        found = [
+            {"id": {"kind": "youtube#video", "videoId": video_id},
+             "snippet": {"title": html.escape(known["title"]), "channelTitle": known["channel"], "publishedAt": known["published"]}}
+            for video_id, known in self.videos.items()
+            if known["channel"] and all(word in f"{known['title']} {known['channel']}".casefold() for word in words)
+        ]
+        return httpx.Response(200, json={"items": found[:int(request.url.params.get("maxResults", 5))]})
 
     def _portability(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("Authorization", "").removeprefix("Bearer ")

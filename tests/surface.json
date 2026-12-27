@@ -2441,6 +2441,77 @@
     ],
     "youtube": [
       {
+        "description": "Ajoute une vidéo à la fin d'une playlist de la personne qui demande. Si elle y est\ndéjà, rien n'est changé (`status` : `déjà présente`) : rappeler est sans risque.\n\nplaylist : identifiant (voir `playlist_list`) ou adresse portant `list=`, jamais un titre.\n« À regarder plus tard » est fermée aux applications par YouTube.\nvideo : identifiant de 11 caractères ou adresse youtube.com / youtu.be (voir `video_search`).",
+        "inputSchema": {
+          "properties": {
+            "playlist": {
+              "title": "Playlist",
+              "type": "string"
+            },
+            "video": {
+              "title": "Video",
+              "type": "string"
+            }
+          },
+          "required": [
+            "playlist",
+            "video"
+          ],
+          "title": "playlist_addArguments",
+          "type": "object"
+        },
+        "name": "playlist_add"
+      },
+      {
+        "description": "Crée une playlist dans le compte YouTube de la personne qui demande.\n\nvisibility : `private` (par défaut), `unlisted` (non répertoriée) ou `public`.\nChaque appel crée une nouvelle playlist : si la réponse dit que YouTube n'a pas répondu,\nregarder `playlist_list` avant de recommencer.",
+        "inputSchema": {
+          "properties": {
+            "description": {
+              "default": "",
+              "title": "Description",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "visibility": {
+              "default": "private",
+              "title": "Visibility",
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "title": "playlist_createArguments",
+          "type": "object"
+        },
+        "name": "playlist_create"
+      },
+      {
+        "description": "Liste le contenu d'une playlist, dans son ordre : pour chaque entrée son identifiant\n(`entry`), sa position, l'adresse de la vidéo, son titre et sa chaîne. Une vidéo retirée\nou privée reste listée, sans chaîne (`channel` nul).\n\nplaylist : identifiant (voir `playlist_list`) ou adresse portant `list=`, jamais un titre.\n« À regarder plus tard » est fermée aux applications par YouTube.\npage : vide pour la première page (50 entrées au plus). Quand la réponse porte un\n`next_page` non nul, le repasser ici pour avoir la suite ; `total` dit leur nombre.",
+        "inputSchema": {
+          "properties": {
+            "page": {
+              "default": "",
+              "title": "Page",
+              "type": "string"
+            },
+            "playlist": {
+              "title": "Playlist",
+              "type": "string"
+            }
+          },
+          "required": [
+            "playlist"
+          ],
+          "title": "playlist_itemsArguments",
+          "type": "object"
+        },
+        "name": "playlist_items"
+      },
+      {
         "description": "Liste les playlists YouTube de la personne qui demande : identifiant, titre,\nvisibilité (`private`, `unlisted`, `public`), nombre de vidéos.\n\n« À regarder plus tard » n'y figure pas : YouTube ferme cette liste aux applications,\nelle ne se consulte et ne se modifie que dans YouTube.\n\npage : vide pour la première page (50 playlists au plus). Quand la réponse porte un\n`next_page` non nul, le repasser ici pour avoir la suite ; `total` dit leur nombre.",
         "inputSchema": {
           "properties": {
@@ -2454,6 +2525,50 @@
           "type": "object"
         },
         "name": "playlist_list"
+      },
+      {
+        "description": "Retire une vidéo d'une playlist de la personne qui demande (la vidéo reste sur YouTube).\n\nplaylist : identifiant (voir `playlist_list`) ou adresse portant `list=`, jamais un titre.\n« À regarder plus tard » est fermée aux applications par YouTube.\nDonner `entry` (identifiant d'entrée, voir `playlist_items`) OU `video` (identifiant ou\nadresse), un seul des deux. Par `video`, si elle figure plusieurs fois, rien n'est retiré\net la réponse donne ses entrées : en choisir une et la passer dans `entry`.",
+        "inputSchema": {
+          "properties": {
+            "entry": {
+              "default": "",
+              "title": "Entry",
+              "type": "string"
+            },
+            "playlist": {
+              "title": "Playlist",
+              "type": "string"
+            },
+            "video": {
+              "default": "",
+              "title": "Video",
+              "type": "string"
+            }
+          },
+          "required": [
+            "playlist"
+          ],
+          "title": "playlist_removeArguments",
+          "type": "object"
+        },
+        "name": "playlist_remove"
+      },
+      {
+        "description": "Cherche des vidéos sur YouTube (pas dans l'historique) : 10 au plus, avec adresse,\ntitre, chaîne et date de publication. Il n'y a pas de page suivante : préciser les mots.\n\nwords : les mots cherchés. Les recherches ont leur propre quota quotidien (100 par jour,\npartagées par toute la maison).",
+        "inputSchema": {
+          "properties": {
+            "words": {
+              "title": "Words",
+              "type": "string"
+            }
+          },
+          "required": [
+            "words"
+          ],
+          "title": "video_searchArguments",
+          "type": "object"
+        },
+        "name": "video_search"
       }
     ]
   }

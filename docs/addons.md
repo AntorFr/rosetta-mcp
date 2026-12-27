@@ -272,3 +272,12 @@ Les playlists YouTube de l'appelant. Accord donné une fois au navigateur ; le j
 | Outil | Rôle |
 |---|---|
 | `playlist_list` | Les playlists du compte : identifiant, titre, visibilité, nombre de vidéos, par pages de 50. « À regarder plus tard » n'y figure pas : YouTube la ferme aux applications. |
+| `playlist_items` | Le contenu d'une playlist, dans l'ordre : identifiant d'entrée, position, adresse, titre, chaîne (nulle pour une vidéo retirée ou privée), par pages de 50. |
+| `playlist_create` | Crée une playlist (titre, description) : privée par défaut, `unlisted` ou `public` sur demande. |
+| `playlist_add` | Ajoute une vidéo (identifiant ou adresse) à la fin d'une playlist ; déjà présente, rien ne change. |
+| `playlist_remove` | Retire une entrée, ou une vidéo qui n'y figure qu'une fois ; plusieurs fois, rien n'est retiré et les entrées sont données. |
+| `video_search` | Cherche des vidéos sur YouTube : 10 au plus, adresse, titre, chaîne, date ; pas de page suivante. |
+
+Une playlist se désigne par son identifiant ou une adresse portant `list=`, jamais par son titre. « À regarder plus tard » (`WL`) est
+refusée. Aucun outil ne supprime ni ne renomme une playlist. Une écriture restée sans réponse n'est pas rejouée. Le quota du jour épuisé
+(celui des recherches est à part), la réponse dit l'heure de son retour (`retry_at`, minuit heure du Pacifique).

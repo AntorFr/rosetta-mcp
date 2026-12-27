@@ -68,7 +68,7 @@ behind the ingress SSO instead of the hub JWT. Details: `docs/addons.md` and
 | `transit` | Next departures and disruptions, SNCF and RATP/IDFM (Navitia) | [section](docs/addons.md#transit) |
 | `verbatim` | What was said in a video: published subtitles split into timestamped sentences (`yt-dlp`) | [section](docs/addons.md#verbatim) |
 | `withings` | The caller's Withings data, read-only: activity, body measures, sleep, workouts, devices (user) | [section](docs/addons.md#withings) |
-| `youtube` | The caller's YouTube playlists: list them, after a grant given in the browser (user) | [section](docs/addons.md#youtube) |
+| `youtube` | The caller's YouTube playlists: list them and their content, create one, add and remove videos, search YouTube, after a grant given in the browser (user) | [section](docs/addons.md#youtube) |
 
 ## Authentication
 
@@ -234,7 +234,8 @@ variables read by the code against `tests/surface.json`; after an intended chang
 
 ## YouTube: the playlists
 
-The `youtube` addon reads the caller's own playlists (`playlist_list`; see `docs/addons.md`). It needs one file that nothing else
+The `youtube` addon reads and tidies the caller's own playlists and searches YouTube (`playlist_list`, `playlist_items`,
+`playlist_create`, `playlist_add`, `playlist_remove`, `video_search`; see `docs/addons.md`). It needs one file that nothing else
 provides: the OAuth client file of Google.
 
 ### The client file, once

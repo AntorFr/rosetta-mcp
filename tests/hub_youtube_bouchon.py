@@ -30,7 +30,7 @@ from starlette.routing import Route
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from google_simule import GoogleSimule, playlist  # noqa: E402
+from google_simule import GoogleSimule, entry, playlist, video  # noqa: E402
 
 ISSUER = "https://sso.exemple.test"
 HOLDERS = {"camille": "sujet-opaque-camille", "dominique": "sujet-opaque-dominique"}
@@ -89,6 +89,13 @@ def build(port: int):
     google.playlists["camille"] += [playlist(f"PL-{n}", f"Liste inventée {n}", "private", n) for n in range(4, 54)]
     google.playlists["dominique"] = [playlist("PL-velo", "Vélo", "private", 2)]
 
+    google.videos = {"aaaaaaaaaaa": video("Le levain pas à pas", "Fournil inventé"),
+                     "bbbbbbbbbbb": video("Pain de seigle & graines", "Fournil inventé"),
+                     "ccccccccccc": video("Deleted video", None),
+                     "ddddddddddd": video("Nœud de chaise", "Matelot inventé")}
+    google.entries["PL-pain"] = [entry("E-1", "aaaaaaaaaaa"), entry("E-2", "ccccccccccc"), entry("E-3", "aaaaaaaaaaa")]
+    google.entries["PL-voile"] = [entry(f"E-voile-{n}", "ddddddddddd") for n in range(1, 13)]
+
     def handle(request: httpx.Request) -> httpx.Response:
         google.time = time.time()
         return google.handle(request)
@@ -126,7 +133,10 @@ def build(port: int):
                     + "<h2>États de E-1</h2>" + links([(f"/bouchon/etats/{n}", n) for n in STATES])
                     + "<h2>Interrupteurs</h2>" + links([(f"/bouchon/retirer/{n}", f"Retirer l'accord chez Google : {n}") for n in HOLDERS]
                                                        + [("/bouchon/fichier-client/absent", "Retirer le fichier client"),
-                                                          ("/bouchon/fichier-client/present", "Reposer le fichier client")]))
+                                                          ("/bouchon/fichier-client/present", "Reposer le fichier client"),
+                                                          ("/bouchon/quota/jour", "Épuiser le quota du jour"),
+                                                          ("/bouchon/quota/recherches", "Épuiser le quota des recherches"),
+                                                          ("/bouchon/quota/retabli", "Rétablir les quotas")]))
 
     async def state(request):
         if request.path_params["name"] not in STATES:
@@ -168,10 +178,22 @@ def build(port: int):
             put_client_file()
         return page("Fichier client : " + request.path_params["presence"], links([("/bouchon", "Retour")]))
 
+    async def quota(request):
+        which = request.path_params["which"]
+        if which == "retabli":
+            google.quota_spent = google.search_quota_spent = False
+        elif which == "jour":
+            google.quota_spent = True
+        elif which == "recherches":
+            google.search_quota_spent = True
+        else:
+            return HTMLResponse("quota inconnu", 404)
+        return page("Quota : " + which, links([("/bouchon", "Retour")]))
+
     bouchon = Starlette(routes=[
         Route("/bouchon", index), Route("/bouchon/etats/{name}", state), Route("/bouchon/consentement", consent),
         Route("/bouchon/qui/{name}", who), Route("/bouchon/jetons", tokens), Route("/bouchon/retirer/{name}", withdraw),
-        Route("/bouchon/fichier-client/{presence}", client),
+        Route("/bouchon/fichier-client/{presence}", client), Route("/bouchon/quota/{which}", quota),
     ])
 
     async def app(scope, receive, send):
