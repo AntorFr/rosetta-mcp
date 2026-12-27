@@ -232,6 +232,14 @@ bare local start. `tests/test_surface.py` pins the tools, routes, health and env
 variables read by the code against `tests/surface.json`; after an intended change, rewrite the snapshot with
 `python tests/test_surface.py --write` and review the diff.
 
+To try the `youtube` addon without Google or any secret, start its stub hub (the real hub with token checks, a fake Google
+behind the addon; `tests/`, so not in the image), then open `http://127.0.0.1:8300/bouchon`, which lists the states of the
+result page, the two invented holders, their tokens and the switches of the fake:
+
+```bash
+.venv/bin/python tests/hub_youtube_bouchon.py 8300
+```
+
 ## YouTube: the playlists
 
 The `youtube` addon reads and tidies the caller's own playlists and searches YouTube (`playlist_list`, `playlist_items`,

@@ -84,7 +84,8 @@ standard **without any functional change**. Product behaviour is described in
 # YouTube — find what I watched, keep my playlists
 
 The `youtube` addon works on the caller's own YouTube account, like `google` does on a mailbox.
-Not built yet: only the trial command of P-7 is.
+Built: the playlists half (P-9, and P-6 steps 1 to 3 for the playlists) and the trial command of P-7. The history half is not
+built yet.
 It has two independent halves: **playlists** (YouTube Data API v3) and **watch history** (the
 official activity export, Data Portability API). Each half works when the other is not
 granted, expired or refused by Google.

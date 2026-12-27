@@ -1,8 +1,12 @@
 # État — rosetta-mcp
 
-## Dernière feature assemblée : `rosetta-youtube-essai` (epic `rosetta-youtube`)
+## Dernière feature assemblée : `rosetta-youtube-playlists` (epic `rosetta-youtube`)
+- Addon `youtube` (identité `user`) : accord des playlists au navigateur (`/youtube/enroll`, page E-1 et ses états), six outils sur l'API YouTube Data ; décisions dans ARCHITECTURE.md › AD-playlists-1 à 6, référence dans `docs/addons.md`. Prouvé contre `tests/google_simule.py` et le hub `tests/hub_youtube_bouchon.py` seulement, jamais contre Google.
+- Reste : poser `client_secret.json` sur le volume et activer YouTube Data API v3 (README) ; les routes du navigateur derrière le SSO et l'ouverture dans la passerelle (`rosetta-youtube-mise-en-service`) ; la moitié historique (`rosetta-youtube-historique`), qui appellera les états « Historique ouvert » et « Durée à revoir » d'E-1.
+
+## Avant : `rosetta-youtube-essai`
 - Commande d'essai `scripts/essai_youtube.py` (hors image) : Google ouvre-t-il l'export de l'historique YouTube ? Trois fins, mode d'emploi et console Google dans README (« YouTube: the history trial »), décisions dans ARCHITECTURE.md › AD-essai-1 à 6. Prouvée contre `tests/google_simule.py` seulement, jamais contre Google.
-- Reste : le passage réel avec le compte de l'opérateur (P-7), dont le dernier bloc se colle dans la discussion de l'epic `rosetta-youtube` (magasin de la chaîne) ; le verdict s'écrit ensuite dans ARCHITECTURE.md (AD-11, AD-12, AD-14), avant de concevoir l'historique ; les playlists n'attendent pas. L'addon `youtube` n'existe pas encore.
+- Reste : le passage réel avec le compte de l'opérateur (P-7), dont le dernier bloc se colle dans la discussion de l'epic `rosetta-youtube` (magasin de la chaîne) ; le verdict s'écrit ensuite dans ARCHITECTURE.md (AD-11, AD-12, AD-14), avant de concevoir l'historique.
 
 ## Avant : `rosetta-dependances`
 - Dépendances de production figées dans `requirements.lock` (`uv pip compile … --universal --generate-hashes`, l'image installe `--require-hashes` puis `--no-deps .`) ; `yt-dlp` figé comme le reste (R-3, option B, `accepted`) ; comment monter : README (Development). Addons portés sur mcp 2.x (`MCPServer`, options de transport données par `main._build_mounts`) ; `tests/surface.json` inchangé.
@@ -18,6 +22,7 @@
 - Reste : rien pour cette feature.
 
 ## Pièges encore vrais
+- `youtube` : la forme d'un 429 de quota quotidien (`details[].metadata`) est supposée, seul le Google simulé la joue.
 - L'essai ne révoque jamais son accord : révoquer un jeton retire l'accès de tout le projet Google, donc Gmail et l'agenda (AD-9, AD-essai-2).
 - Les tests de l'essai écoutent sur `127.0.0.1:8714` : le port doit être libre.
 - Changer les dépendances de `pyproject.toml` sans régénérer `requirements.lock` : `tests/test_dependances.py` échoue et l'image ne s'installe pas.

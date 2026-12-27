@@ -2,7 +2,7 @@
 
 Rosetta has no shared database. Its state is a set of **per-subject files** written by the
 user-data addons, under a volume; the watch history of `youtube`, not built yet, is to be one small SQLite file per
-subject (last section). Everything below, that section excepted, is
+subject (last section, which also holds the playlists grant of `youtube`). Everything below, that section excepted, is
 read from the code (`src/rosetta/addons/_common.py` and the four addons); a field the
 code does not write is not listed.
 
@@ -12,8 +12,9 @@ code does not write is not listed.
 | Withings credentials | `ROSETTA_WITHINGS_DATA` | `/data/withings` | `withings` | OAuth grant per username |
 | Quotas credentials | `ROSETTA_QUOTAS_DATA` | `/data/quotas` | `quotas` | Claude credential per username |
 | GitHub data | `ROSETTA_GITHUB_DATA` | `/data/github` | `github` | per-subject enrolment |
+| YouTube grants | `ROSETTA_YOUTUBE_DATA` | `/data/youtube` | `youtube` | OAuth grant per username, identity bridge (last section) |
 
-Rules: one file per subject, keyed on `preferred_username`; for `google` only, a verified token carrying
+Rules: one file per subject, keyed on `preferred_username`; for `google` and `youtube` only, a verified token carrying
 both username and IdP `sub` teaches an identity bridge so a `sub`-only token resolves
 the same file; machine tokens are refused (403) on `identity = "user"` addons.
 
@@ -93,7 +94,9 @@ The four stores (google, withings, quotas, github) are read and written as befor
 
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
-Not built yet: the trial command (P-7) stores nothing.
+The playlists half is built: `client_secret.json`, `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
+`state.key` and `state_nonces.json`. The history half (the `history` grant, `history/<safe>.db`, the views and exports) is not
+built yet. The trial command (P-7) stores nothing.
 
 ### Concepts
 

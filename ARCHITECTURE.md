@@ -52,10 +52,15 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   `Remote-User` header, both NFC-normalised so they match), the identity bridge
   (`bridge_learn`/`bridge_resolve`), `enrol_page` (the card shown by enrolment routes),
   `dig` (tolerant nested lookup), per-subject store `read_user`/`write_user` (atomic,
-  mode 600), signed OAuth `state` (`state_key`/`sign_state`/`verify_state`/`state_codec`),
-  `google_client` (reading of a Google OAuth client file, used by `google` and by the trial).
+  mode 600), signed OAuth `state` (`state_key`/`sign_state`/`verify_state`/`state_codec`, whose optional `half` derives the key,
+  AD-playlists-1), `bridged_subject` (the caller's store key through the identity bridge, `google` and `youtube`),
+  `google_client` (reading of a Google OAuth client file, used by `google`, `youtube` and the trial).
+- `src/rosetta/addons/youtube.py` — the caller's YouTube playlists: the grant routes `/youtube/enroll` and
+  `/youtube/callback`, the result page of a grant (the table of states of E-1), and six tools over the YouTube Data API
+  that all take one path to it (`_youtube`: client file, identity, grant, access token); AD-playlists-1 to AD-playlists-6.
 - `src/rosetta/addons/_youtube_export.py` — Google's side of a YouTube activity export (consent address,
   tokens in memory, export job, reception of the archive); prints and writes nothing (AD-essai-1 to AD-essai-3).
+  `youtube` takes its consent address, code exchange and token renewal from it, with its own scope (no PKCE there).
 - `src/rosetta/addons/_youtube_archive.py` — bounded reading of the archives in memory and their summary
   without content, `summarize(...).text()` (AD-essai-5).
 - `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (P-7),
@@ -125,7 +130,8 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
 
 - Reviewed: how a subject becomes a credential file name, and which person a file or an
   OAuth return is bound to (`safe`, `user_file`, `retour_d_un_autre` in `addons/_common.py`;
-  the enrolment routes of `google`, `github`, `withings`, `quotas`).
+  the enrolment routes of `google`, `github`, `withings`, `quotas`; `youtube`, added since, goes through the same
+  helpers).
 - Threat: two subjects folding to the same file name (`Sébastien` and `Sàbastien` both
   became `S_bastien`), so one person's credentials were read and overwritten by another; an
   OAuth return whose signed `state` names person A completed in the browser of person B; a
@@ -272,8 +278,9 @@ without a station, error payload), exercised through the four public tools.
 ## YouTube addon
 
 Decisions of the `rosetta-youtube` epic. Needs, journeys and vocabulary: `docs/parcours.md`; page: `docs/ecrans.md`;
-data: `docs/donnees.md`. Built so far: the trial command (AD-essai-1 to AD-essai-6); the `youtube` addon, its routes, tools and
-the `background` hook are not in the code yet.
+data: `docs/donnees.md`. Built so far: the trial command (AD-essai-1 to AD-essai-6) and the playlists half of the `youtube`
+addon, its grant, page and tools (AD-playlists-1 to AD-playlists-6); the history half (its routes, store, tools and the
+`background` hook) is not in the code yet. The diagram below shows both halves.
 
 Target repositories, in merge order:
 
@@ -509,8 +516,9 @@ Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the S
 - **Stub**: one fake Google (consent, token, YouTube Data, Data Portability, archive) in `tests/`, deterministic, with an adjustable clock,
   started with the real hub as `tests/hub_google_bouchon.py` does for `maps`. It covers a video watched the day before,
   a withdrawn video, a like, an ad, an export that fails, a grant about to end and an ended one. Being in `tests/`, it is
-  not in the image and cannot be turned on in production. Today `tests/google_simule.py` holds only what the trial calls (consent,
-  token, Data Portability, archive), without the hub. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
+  not in the image and cannot be turned on in production. Today `tests/google_simule.py` holds what the trial and the playlists
+  call (consent, token, Data Portability, archive, YouTube Data), and `tests/hub_youtube_bouchon.py` starts the real hub
+  over it (AD-playlists-3); the history states of the list above come with that half. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
 
 ### AD-playlists-1 — One consent code for both halves, one ticket per half
 Binds: AD-8, AD-9, the browser routes, `_common.py`. Prevents: a second copy of Google's consent, and a ticket of one half opening the other.

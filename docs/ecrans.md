@@ -5,7 +5,7 @@ machine endpoints (`/health`, `/`, `/.well-known/oauth-protected-resource`). Wha
 person sees are the **enrolment pages** of the user-data addons, in the browser: the result of a grant, and for `quotas`
 a form to paste a token (`/quotas/enroll`).
 The quality epic added none: the human gestures of its journeys are a file edit, a command or a pull request.
-The holder's gestures of the YouTube journeys are requests to an agent, except the grant (`docs/parcours.md`). Its result page, E-1 below, is not built yet: there is no `youtube` addon.
+The holder's gestures of the YouTube journeys are requests to an agent, except the grant (`docs/parcours.md`). Its result page is E-1 below; the history half is not built yet, so the two states only it provokes are seen on the stub hub only.
 
 ## Format
 
