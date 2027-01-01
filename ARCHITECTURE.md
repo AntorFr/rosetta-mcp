@@ -619,8 +619,8 @@ Logs carry the tool, the HTTP status and Google's reason; never a title, a chann
 Binds: AD-10, `main.py`, I-2, I-3. Prevents: a collection that stops the hub, or that nobody knows has died.
 Rule: `background` is a coroutine function without argument, read like the other names of the contract and absent from every other addon. The hub starts one task per mounted addon that has one, once all the
 session managers are up, and at shutdown cancels it and waits for it before they close. A `background` that ends or raises is not started again and changes neither the addon's state nor its tools:
-the hub logs the addon's name and the class of the exception, without its text nor a trace (they may hold an address), and `/health` adds `"background": "stopped: <class>"` beside that addon's state, whose value and the hub's `status` do not move.
-An addon whose `background` is not a coroutine function is mounted without it, and says so the same way.
+the hub logs the addon's name and the class of the exception, without its text nor a trace (they may hold an address), and `/health` adds, beside that addon's state, `"background": "stopped: <class>"` when it raised, `"stopped"` when it ended by itself. The state and the hub's `status` do not move.
+An addon whose `background` is not a coroutine function is mounted without it: the log says so, and `/health` carries `"background": "invalid"`.
 Rejected: restarting it (the loop of `youtube` already survives the failure of one holder; what gets out of it is a fault of the code).
 
 ### AD-historique-2 — The end of a history grant
@@ -638,8 +638,8 @@ Binds: AD-12, B-15, B-18, `_youtube_archive.py`. Prevents: a like or an ad kept,
 Rule: same bounded reading as AD-essai-5, same limits. A record is a view when all of these hold: `header` is `YouTube`; no `details`; the title opens with a label of the kind "watched" of the closed list; `time` is readable; and `titleUrl` is either absent or the
 address of a video (`watch`, `shorts`, `live`, `youtu.be`; not YouTube Music). Any other record is dropped and only counted. `activityControls` decides nothing: likes bear the watch history's.
 The channel is the first `name` of `subtitles`, absent when there is none.
-Withdrawn videos, which the trial did not show apart, take two shapes: a title that opens with "watched" and no address (« Vous avez regardé une vidéo qui a été supprimée »), kept with its whole text for title; or a title
-that is only the address, kept with the address. The 53 records without an address whose label is unknown are not views: none opens with "watched", like the 2,933 posts beside them.
+Withdrawn videos, which the trial did not show apart, take two shapes: a title that opens with "watched" and no address (« Vous avez regardé une vidéo qui a été supprimée »), kept with its whole text for title; or a "watched" label followed
+by the address alone (« Vous avez regardé https://www.youtube.com/watch?v=… »), kept with the address, for title too. The 53 records without an address whose label is unknown are not views: none opens with "watched", like the 2,933 posts beside them.
 An archive in which no activity file is read whole (damaged, HTML, unknown, too large, not received) records nothing at all: the export is failed, never half recorded. Labels in another language than
 French or English would drop everything: the log then says how many records were read and that none is a view.
 
@@ -657,7 +657,8 @@ Rule: once a minute, the collection goes through the records of `users/`, one ho
   followed, `requested_at` being the instant Google gives for the next request less 24 hours, else 24 hours ago. Number known or not given, or any other failure: nothing is written, asked again an hour later. This hour and the minutes above are the only
   things kept in memory: a restart asks sooner, never twice.
 - **Complete**: `reading` is set, the archive received and read (AD-historique-3), then in one transaction, in a thread so that the hub goes on answering: the new views, and the export `done`, `until` = Google's `exportTime` (its absence: `requested_at`). A passing failure of the reception clears `reading` and waits for the next look, which gives new addresses.
-  `reading` found set after a start: the export is `failed` without being read again.
+  An ordinary stop of the hub (the task cancelled) clears `reading` too: the next start reads the archive again.
+  `reading` found set after a start means the hub was killed while reading: the export is `failed` without being read again, and the next one brings its views.
 - **Failed**: Google says `FAILED` or `CANCELLED`, refuses the number (400, 403, 404), the archive cannot be read, or the export has been `running` for 14 days (Google no longer keeps it). The next one, 24 hours after this request, starts from the same point: nothing is lost. Retrying at Google is `rosetta-youtube-duree`'s.
 - **Renewal refused** (`invalid_grant` included), 401, 429, no answer: nothing changes, asked again an hour later; writing the end of a revoked grant is `rosetta-youtube-duree`'s.
 

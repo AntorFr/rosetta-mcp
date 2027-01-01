@@ -144,7 +144,7 @@ Every instant is an INTEGER, microseconds since the epoch, UTC: one value whatev
 | `view` | `id` | primary key |
 | | `watched_at` | NOT NULL, instant of the view, as Google gives it |
 | | `video_id` | nullable: absent when Google gives no address (withdrawn video) |
-| | `title` | NOT NULL, as Google writes it, without the "watched" label; the whole text when there is no address (« Vous avez regardé une vidéo qui a été supprimée »); the address itself when Google gives only that |
+| | `title` | NOT NULL, as Google writes it, without the "watched" label; the whole text when there is no address (« Vous avez regardé une vidéo qui a été supprimée »); the address itself when nothing else follows the label |
 | | `channel` | nullable: absent when Google gives none |
 | | `export_id` | nullable reference to `export`, `ON DELETE SET NULL`: which export brought it first |
 | `export` | `id` | primary key |
