@@ -42,7 +42,7 @@ change. The history tranche removes it. Each state answers 200; opened with nobo
 |---|---|---|---|
 | no trial yet | `essai-aucun` | 🗓️ Essai de l'historique | Un essai dira si Google accepte d'ouvrir votre historique YouTube à Rosetta. Sur la page de Google, cocher l'historique et choisir une durée, pas « une seule fois ». — « Commencer l'essai » |
 | export under way | `essai-cours` | ⏳ Export en préparation | Google prépare l'export depuis *HH:MM*. Cela peut prendre plusieurs heures. Cette page peut être fermée et rouverte plus tard, elle se relit toute seule toutes les cinq minutes. — (« depuis *HH:MM* » left out when the export followed was asked before the trial; no link) |
-| access open | `essai-ouvert` | ✅ Accès ouvert | « Export prêt, au plus 45 min après la demande. » (« 2 h 05 » beyond an hour; « Export prêt, délai inconnu. » when Google gives no date), then the summary of AD-essai-5, one line each: « Format : … », « Enregistrements : …, dont … sans date lisible. », « Champs : … », « Champs inconnus : … », one line per combination (« 90 608 YouTube | YouTube | YouTube watch history | – | adresse watch | « Watched » (vu, en) »: count, `header`, `products`, `activityControls`, `details`, kind of address, label, « – » for an empty value), « Visionnages estimés : … Le plus ancien : … » — no link. Archive without a summary: table below |
+| access open | `essai-ouvert` | ✅ Accès ouvert | « Export prêt, au plus 45 min après la demande. » (« 2 h 05 » beyond an hour; « Export prêt, délai inconnu. » when Google gives no date), then the summary of AD-essai-5, one line each: « Format : … », « Enregistrements : …, dont … sans date lisible. », « Champs : … », « Champs inconnus : … », one line per combination (« 90 608 YouTube \| YouTube \| YouTube watch history \| – \| adresse watch \| « Watched » (vu, en) »: count, `header`, `products`, `activityControls`, `details`, kind of address, label, « – » for an empty value), « Visionnages estimés : … Le plus ancien : … » — no link. Archive without a summary: table below |
 | access refused | `essai-refuse` | 🛑 Accès refusé par Google | « Mots de Google : … » — « Recommencer l'essai » |
 | undecided | `essai-sans-verdict` | ❔ Sans verdict | « Mots de Google : … » when Google answered, then the sentence of the cause (table below) — « Recommencer l'essai » |
 
@@ -68,9 +68,12 @@ Both links lead to `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll`. How each sta
 | Access open, archive without a full summary | Shown |
 |---|---|
 | not received from Google's storage | the delay, then « Archive non reçue (*reason*). », or « Archive non reçue (*reason*, HTTP *status*). »; *reason* is the operator's key: `none`, `address`, `host`, `redirect`, `refused`, `too_large` |
-| received, its reading fails | the delay, then « Archive reçue, non lue (*kind of error*). » |
-| received, not a readable activity archive (HTML, damaged, too large once expanded, unknown) | the delay, the sentence of AD-essai-5 that says it, then the summary's lines that exist, « Format : … » at least |
+| received, its reading fails | the delay, then « Archive reçue, non lue (*kind of error*). »; *kind of error* is the name of the Python exception, such as `MemoryError`, never its message |
+| received, not a readable activity archive (HTML, damaged, too large once expanded, unknown) | the delay, its sentence (below), then the summary's lines that exist, « Format : … » at least |
 | its reading already stopped the hub once | « Export prêt. », then « Archive non lue : sa lecture a déjà été interrompue une fois. » |
+
+The sentences: « Archive non lue en entier : elle dépasse la limite (200 Mio reçus, 512 Mio décompressés). », « Archive au format HTML, et non JSON : son activité n'est pas lue. »,
+« Archive illisible : tronquée ou abîmée. », « Archive d'un type inconnu : ni ZIP ni JSON. », « Aucun fichier d'activité reconnu dans l'archive. »
 
 Every other return of the history grant (declined, box unticked, "once", expired link, another person, client file absent, another error of Google) shows E-1 for the history, and no trial is written.
 The stub's `essai-sans-verdict` shows the API not enabled.
