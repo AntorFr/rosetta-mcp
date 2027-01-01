@@ -129,7 +129,7 @@ Invariants:
 
 | File | Content |
 |---|---|
-| `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); a `history` grant without `expires_at` (given during the trial) counts as absent and is given again once, and the history tranche drops `trial`; `expires_at` is the end given by Google; written atomically |
+| `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); a `history` grant without `expires_at` (given during the trial) counts as absent and is given again once, and the history tranche drops `trial`; `expires_at` is the end of the grant, given by Google, or the instant a revocation was noticed (AD-13, written by the daily collection or a call); written atomically |
 | `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included |
 | `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google; the tickets of each half are signed with a key derived from `state.key` and the name of the half (AD-playlists-1) |
 
@@ -170,7 +170,7 @@ again rewrites that half only. A grant Google no longer honours stays in the fil
 | | playlists grant | history grant | views and exports |
 |---|---|---|---|
 | the holder, through an agent bearing their identity | use, renew | use, renew | read |
-| the daily collection | no use | use | write, for the holder whose file it opens |
+| the daily collection | no use | use; writes its end when revoked (AD-13) | write, for the holder whose file it opens |
 | another holder, a machine identity | nothing | nothing | nothing |
 | the operator | no tool; holds the volume | no tool; holds the volume | no tool; holds the volume, so could technically open any file, as with the other stores |
 
