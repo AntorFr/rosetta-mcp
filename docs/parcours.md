@@ -147,7 +147,7 @@ matches, and the answer says up to when the history is known; the agent says so 
 Needs: B-14, B-15, B-17.
 1. The agent's first attempt returns an address and, for the history, the instruction "choose 180 days". He opens it in a browser behind the house SSO.
 2. Google shows its own consent screen; he accepts.
-3. He lands on the result page (**E-1**), which says which half is open, and until when for the history.
+3. He lands on the result page (**E-1**), which says which half is open, and until when for the history. Until the history is built, its grant lands on the trial page (E-2).
 4. Within 14 days of the end, the agent's history answers carry the date and the address; he does steps 1 to 3 again.
 
 For the playlists there is no duration to choose: he picks the Google account, and the channel if he has several, whose playlists he wants. The grant lasts until he withdraws it at Google;

@@ -361,7 +361,7 @@ Binds: B-16, B-17. Prevents: "not found" being read as "never watched".
 Rule: the search result and the status always carry the instant up to which history is known (null before
 the first export) and the state of the grant: valid, near its end (14 days or less), ended, or absent; with its end date, and the
 renewal address in all but the first. The end is the one Google gives (`refresh_token_expires_in`); a refresh refused as revoked
-(`invalid_grant`) makes it ended at once and stops the collection of that holder. Ended or absent, the search still answers from the store.
+(`invalid_grant`) makes it ended at once, recorded by setting `expires_at` to that instant so that a restart keeps it, and stops the collection of that holder. Ended or absent, the search still answers from the store.
 
 ### AD-14 — The real access is proved before the history is built
 Binds: B-19, the plan of the epic. Prevents: building a search over data Google may refuse.

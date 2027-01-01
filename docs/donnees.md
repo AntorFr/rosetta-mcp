@@ -129,7 +129,7 @@ Invariants:
 
 | File | Content |
 |---|---|
-| `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); `expires_at` is the end given by Google; written atomically |
+| `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); a `history` grant without `expires_at` (given during the trial) counts as absent and is given again once, and the history tranche drops `trial`; `expires_at` is the end given by Google; written atomically |
 | `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included |
 | `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google; the tickets of each half are signed with a key derived from `state.key` and the name of the half (AD-playlists-1) |
 

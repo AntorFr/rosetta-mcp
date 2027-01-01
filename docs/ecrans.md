@@ -26,10 +26,24 @@ Usages: no account menu, no navigation, no theme switch; at most one link, "Reco
 | Screen | Reached from | Serves |
 |---|---|---|
 | **E-1** — Result of a YouTube grant | the return from Google's consent screen, opened by the address the agent gave (P-6) | saying which half is open, until when, or what to do again |
+| **E-2** — The history trial (temporary) | `/youtube/history`, typed by the holder, and the return of the history grant (P-7) | starting the trial and reading where it stands, until the history tranche replaces it |
 
 | Screen | Holder signed in to the house SSO (the operator is one, for his own grant only) | Agent or machine | Nobody signed in |
 |---|---|---|---|
 | E-1 | read the result of their own grant | refused by the SSO in front, like nobody signed in; no tool gives the page | refused by the SSO in front; if reached anyway, "Accès refusé" |
+| E-2 | any holder, for their own account only: start, read | same as E-1 | same as E-1 |
+
+### E-2 — The history trial (temporary)
+
+The card of E-1, as built in the session of 2026-12-27 (AD-essai-7); no mock-up of its own. The history tranche removes it.
+
+| State | Title | Content, link |
+|---|---|---|
+| no trial yet | Essai de l'historique | what the trial does and what to tick at Google — « Commencer l'essai » |
+| export under way | Export en préparation | since when, that it may take hours; reloads itself every five minutes |
+| access open | Accès ouvert | the summary without title nor address (AD-essai-5) |
+| access refused | Accès refusé par Google | Google's words — « Recommencer l'essai » |
+| undecided | Sans verdict | Google's words and what to do — « Recommencer l'essai » |
 
 ### E-1 — Result of a YouTube grant
 
@@ -44,7 +58,7 @@ Mock-up: `docs/maquettes/accord-youtube.html`. The page shows no video title and
 | link expired or already used | Lien expiré | Ce lien n'est valable que dix minutes et une seule fois. — then the link « Recommencer » |
 | Google fails | Google n'a pas répondu comme prévu | Rien n'a été changé. Réessayer plus tard. Code : *code*. |
 | return started by another person | Accès refusé | Ce retour n'appartient pas à la personne connectée. |
-| addon not provisioned | Configuration absente | Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire. |
+| addon not provisioned | Configuration absente | Le client Google de la maison n'est pas installé : c'est à l'administrateur de le faire. |
 
 How each state is reached, and what identifies it. "Half" is the one the `state` names before its ticket (AD-8), whatever the ticket says; « Recommencer » leads
 to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the playlists, `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll` for the history. Above the title the card always says « Rosetta · YouTube », the browser tab « rosetta — YouTube ».
