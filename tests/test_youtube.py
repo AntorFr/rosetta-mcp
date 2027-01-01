@@ -436,7 +436,7 @@ ETATS = [
      "Rien n'a été changé. Réessayer plus tard. Code : code_invente_de_quarante_caracteres_1234.", None),
     ("autre", 403, "Accès refusé", "Ce retour n'appartient pas à la personne connectée.", None),
     ("absente", 500, "Configuration absente",
-     "Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire.", None),
+     "Le client Google de la maison n'est pas installé : c'est à l'administrateur de le faire.", None),
     ("sans-sso", 403, "Accès refusé", "Cette page passe par le SSO de la maison — pas par la porte de service.", None),
 ]
 
