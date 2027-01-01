@@ -98,8 +98,8 @@ The four stores (google, withings, quotas, github) are read and written as befor
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
 The playlists half is built: `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
-`state.key` and `state_nonces.json`. The history half (the `history` grant, `history/<safe>.db`, the views and exports) is not
-built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the export's
+`state.key` and `state_nonces.json`. The `history` grant is written there too, without its `expires_at` yet, by the trial
+(AD-essai-7); `history/<safe>.db`, the views and exports, is not built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the export's
 number, its dates, then its verdict and summary, never a token, title nor address (AD-essai-7).
 
 ### Concepts

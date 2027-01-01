@@ -488,9 +488,10 @@ The command of AD-essai-1 to AD-essai-4 stays in the repository, unused.
 Binds: AD-8, AD-9, `_google_oauth.py`, `google.py`, `youtube.py`. Prevents: a shared return address through which one use writes, or burns, the grant of another.
 Rule: the return reads the name before the first dot of the `state`. A registered name gets the whole request and its ticket, and does every check of AD-playlists-1 itself; nothing was read nor written before.
 Any other `state` (no name, an unknown name) is treated as `google`'s own, whose tickets hold no dot. The three keys differ (`google`'s `state.key`; `youtube`'s, derived per half),
-so a ticket under another name, in any direction among the three uses, or with its name removed, is refused with 400 and its page, writes no grant and leaves the ticket usable under its true name. A missing or unknown name gets
+so a ticket under another name, in any direction among the three uses, or a `youtube` ticket with its name removed, is refused with 400 and its page, writes no grant and leaves the ticket usable in its true form. A missing or unknown name gets
 `google`'s page (« Flux invalide ou expiré »), not E-1: the hub cannot tell whose it was.
 What the trial records on a refusal by Google is written only for the person named by a ticket that passed the checks.
+The return sits behind the SSO of the ingress (`Remote-User`), which a `youtube` grant requires where `google`'s does without.
 The return is a route of `google`: a hub started with `ROSETTA_ADDONS` naming `youtube` without `google` cannot finish a YouTube grant; `README.md` and `docs/addons.md` say to name both.
 Rejected: a route of `_google_oauth`'s own (one more address at Google and at the ingress, the very cost the operator refused on 2026-12-27).
 
@@ -563,7 +564,7 @@ Binds: AD-8, AD-9, the browser routes, `_common.py`. Prevents: a second copy of 
 Rule: the addon is `src/rosetta/addons/youtube.py`, `identity = "user"`, no `required_env` (like `google`: without its client file it is mounted and answers
 "non provisionné"). The consent address, the exchange of a code and the renewal of a token come from what the trial put in the package (AD-essai-1), with the scope and the
 return address as arguments; nothing of it is copied. The enrolment asks the single scope `https://www.googleapis.com/auth/youtube`, `access_type=offline`, `prompt=consent`.
-The `state` keeps the common format; its signing key is derived from `state.key` and the name of the half (`HMAC(state.key, half)`), by an optional argument of
+The ticket inside the `state` (`<use>.<ticket>`, AD-8) keeps the common format; its signing key is derived from `state.key` and the name of the half (`HMAC(state.key, half)`), by an optional argument of
 `state_codec` whose absence leaves `google` and `withings` byte for byte as they are. So a ticket of one half is an invalid ticket for the other, with no new field.
 The return is examined in this order: somebody is signed in (no `Remote-User`: refused, stricter than `google`, since both routes are behind the SSO), the ticket, the person (`retour_d_un_autre`), its single use, the client file, Google's `error`, the exchange, the scopes granted. The record is written only
 after the last one, by `write_user`, on the file read again at that instant and with no wait between reading and writing: the other half's grant is kept.

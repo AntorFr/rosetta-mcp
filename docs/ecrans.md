@@ -42,11 +42,31 @@ change. The history tranche removes it. Each state answers 200; opened with nobo
 |---|---|---|---|
 | no trial yet | `essai-aucun` | 🗓️ Essai de l'historique | Un essai dira si Google accepte d'ouvrir votre historique YouTube à Rosetta. Sur la page de Google, cocher l'historique et choisir une durée, pas « une seule fois ». — « Commencer l'essai » |
 | export under way | `essai-cours` | ⏳ Export en préparation | Google prépare l'export depuis *HH:MM*. Cela peut prendre plusieurs heures. Cette page peut être fermée et rouverte plus tard, elle se relit toute seule toutes les cinq minutes. — (« depuis *HH:MM* » left out when the export followed was asked before the trial; no link) |
-| access open | `essai-ouvert` | ✅ Accès ouvert | the delay, then the summary without title nor address (AD-essai-5), one line each — no link |
+| access open | `essai-ouvert` | ✅ Accès ouvert | « Export prêt, au plus 45 min après la demande. » (« 2 h 05 » beyond an hour; « Export prêt, délai inconnu. » when Google gives no date), then the summary of AD-essai-5, one line each: « Format : … », « Enregistrements : …, dont … sans date lisible. », « Champs : … », « Champs inconnus : … », one line per combination with its count, « Visionnages estimés : … Le plus ancien : … » — no link. Archive not received or not read: after the delay, one line saying why |
 | access refused | `essai-refuse` | 🛑 Accès refusé par Google | « Mots de Google : … » — « Recommencer l'essai » |
-| undecided | `essai-sans-verdict` | ❔ Sans verdict | Google's words if any, and what to do — « Recommencer l'essai » |
+| undecided | `essai-sans-verdict` | ❔ Sans verdict | « Mots de Google : … » when Google answered, then the sentence of the cause (table below) — « Recommencer l'essai » |
 
-Both links lead to `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll`. A start that does not reach Google's export (declined, "once", expired link, another person, client file absent) shows E-1 for the history instead.
+Both links lead to `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll`. How each state is reached:
+
+- `essai-aucun`: no trial is kept for the person signed in. Shown even without the client file: its link then leads to E-1 « Configuration absente ».
+- `essai-cours`: Google took the request, or already holds an export of less than 24 hours, which is followed; still shown while Google does not answer, or without the client file.
+- `essai-ouvert`: the export is complete, even if its archive cannot be read.
+- `essai-refuse`: on the consent's return, Google's `error` is `invalid_scope`, `unauthorized_client`, `admin_policy_enforced` or `org_internal`; or, at the request or while following, one of these codes; or `PERMISSION_DENIED` at the request, for none of the causes below.
+- `essai-sans-verdict`: any other failure at the request or while following.
+
+| Cause of « Sans verdict » | Sentence |
+|---|---|
+| no answer at the request | Google n'a pas répondu à la demande d'export : recommencer plus tard. |
+| API not enabled (`SERVICE_DISABLED`) | La « Data Portability API » n'est pas activée dans le projet Google : l'activer, puis recommencer. |
+| scope missing (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`) | L'accord ne porte pas sur l'historique : recommencer en cochant sa case. |
+| grant gone (`invalid_grant`) | L'accord a été retiré ou a expiré : recommencer. |
+| export of less than 24 hours whose number Google does not give | Un export a déjà été demandé depuis moins de 24 h : recommencer demain. |
+| export failed after its retries, or cancelled | L'export a échoué ou a été annulé chez Google : recommencer après 24 h. |
+| a number of unexpected shape | Google a rendu un numéro d'export d'une forme inattendue. |
+| anything else | Google's words alone |
+
+Every other return of the history grant (declined, box unticked, "once", expired link, another person, client file absent, another error of Google) shows E-1 for the history, and no trial is written.
+The stub's `essai-sans-verdict` shows the API not enabled.
 Extreme content: a summary of some thirty lines makes the card taller and the page scrolls down; a long line or Google's 500 characters wrap inside the card, never sideways at 390 px (`essai-ouvert` carries such a summary, `essai-refuse` such words).
 Loading: reading the archive can hold the page for some seconds, the browser shows its own wait. Offline: not applicable, one answer of the server.
 
