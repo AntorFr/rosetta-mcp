@@ -68,7 +68,7 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   `youtube` takes its consent address, code exchange and token renewal from it, with its own scope (no PKCE there).
 - `src/rosetta/addons/_youtube_archive.py` — bounded reading of the archives in memory and their summary
   without content, `summarize(...).text()` (AD-essai-5).
-- `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (P-7),
+- `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (the first form of P-7, which the hub's page replaces: AD-essai-7),
   its conversation and its three endings (AD-essai-4), over the two modules above.
 - The optional `background` of the contract (AD-10, not built yet): a coroutine run by the hub beside the addon; only `youtube` will have one.
 - Persistence: per-subject files, see `docs/donnees.md`. The hub itself keeps no state.
@@ -299,7 +299,8 @@ Target repositories, in merge order:
 ```
 agent ──JWT──► gateway ──► hub /youtube/ ──► youtube addon ──► YouTube Data API   (playlists, search)
                                                │      └──────► history/<holder>.db (read)
-browser ─SSO─► /youtube/…enroll, /google/callback ┤
+browser ─SSO─► /youtube/…enroll, /youtube/history, ┤
+               /google/callback           │
                                                └─ users/<holder>.json (two grants)
 hub lifespan ─► daily collection ──► Data Portability API ──► signed archive ──► history/<holder>.db (write)
 ```
@@ -518,7 +519,7 @@ Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling
 | `history_search` | words?, from? (start date), to? (end date), limit? (at least words or one date) | views, newest first; whether more match; how far history is known; grant (AD-13) |
 | `history_status` | — | how far history is known, number of views, oldest one, export under way, grant (AD-13) |
 
-Trial command (P-7): `python scripts/essai_youtube.py --client <downloaded client file> [--export <number>]`; endings and codes in AD-essai-4. What it prints when open (invented figures):
+Trial command (kept, unused: AD-essai-7): `python scripts/essai_youtube.py --client <downloaded client file> [--export <number>]`; endings and codes in AD-essai-4. What it prints when open (invented figures):
 
 ```
 Export demandé à 10:35, numéro 1f0c…e2. Si la commande est coupée : python scripts/essai_youtube.py --client … --export 1f0c…e2

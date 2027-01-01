@@ -8,7 +8,7 @@
 
 ## Avant : `rosetta-youtube-playlists`
 - Addon `youtube` (identité `user`) : accord des playlists au navigateur (`/youtube/enroll`, page E-1 et ses états), six outils sur l'API YouTube Data ; AD-playlists-1 à 6, référence dans `docs/addons.md`.
-- Reste : activer YouTube Data API v3 (README) ; l'ouverture dans la passerelle (les routes du navigateur sont derrière le SSO depuis l'essai, ARCHITECTURE.md) (fiche `rosetta-youtube-mise-en-service` du magasin de la chaîne) ; la collecte et la recherche de l'historique (`rosetta-youtube-historique`), qui retire la page d'essai et appelle l'état « Historique ouvert » d'E-1.
+- Reste : vérifier que YouTube Data API v3 est activée dans la console Google (README ; rien ici ne le prouve) ; l'ouverture dans la passerelle (les routes du navigateur sont derrière le SSO depuis l'essai, ARCHITECTURE.md) (fiche `rosetta-youtube-mise-en-service` du magasin de la chaîne) ; la collecte et la recherche de l'historique (`rosetta-youtube-historique`), qui retire la page d'essai et appelle l'état « Historique ouvert » d'E-1.
 
 ## Avant : `rosetta-youtube-essai`
 - Commande d'essai `scripts/essai_youtube.py` (hors image) : Google ouvre-t-il l'export de l'historique YouTube ? Trois fins, mode d'emploi et console Google dans README (« YouTube: the history trial »), décisions dans ARCHITECTURE.md › AD-essai-1 à 6. Prouvée contre `tests/google_simule.py` seulement, jamais contre Google.

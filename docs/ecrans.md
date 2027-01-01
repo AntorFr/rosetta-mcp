@@ -19,7 +19,7 @@ background, dark variant following the browser. A new addon supplies its words, 
 (the `quotas` form is longer and styles its own fields).
 References: the result cards of `google`, `withings` and `github`, which the holder has already met. Character: a
 short note left by the house, calm and factual, that says it can be closed.
-Usages: no account menu, no navigation, no theme switch; at most one link, "Recommencer".
+Usages: no account menu, no navigation, no theme switch; at most one link, "Recommencer" (E-2: « Commencer l'essai » or « Recommencer l'essai »).
 
 ## Screens
 
@@ -102,7 +102,7 @@ to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the
 | State | Name in the stub | Glyph | Reached when | HTTP |
 |---|---|---|---|---|
 | playlists granted | `playlists` | 🎞️ | Google gave the grant and the box is ticked | 200 |
-| history granted | `historique` | 🗓️ | same, for the history, with a duration | 200 |
+| history granted | `historique` | 🗓️ | same, for the history, with a duration; from the history tranche on — until then the grant lands on E-2 | 200 |
 | duration "once" chosen | `duree` | ⏳ | history only: Google lists the access asked but gives no lasting token; never `sans_jeton` for this half | 400 |
 | refused or box left unticked | `refus` | ✋ | the person declined, or Google's answer does not list the access asked (box left unticked) | 400 |
 | link expired or already used | `expire` | ⏳ | the return names a half but its ticket is absent, altered, over ten minutes old, already presented, or of another use (a return that names no known use gets `google`'s page, AD-connexion-1) | 400 |
