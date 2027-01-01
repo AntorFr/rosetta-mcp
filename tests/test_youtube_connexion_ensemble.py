@@ -43,6 +43,8 @@ def test_chaque_etat_d_e2_a_son_adresse(lance, etat, glyphe, titre, texte, lien)
         assert vu_texte == texte
     liens = re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', rendu)
     assert liens == ([(f"{lance.base}/youtube/history/enroll", lien)] if lien else [])
+    if lien:  # la carte d'E-1 : le lien suit le texte à la ligne, sans ligne vide avant lui
+        assert len(re.findall(r"<br\s*/?>", re.search(r"(?:<br\s*/?>|\s)*(?=<a )", rendu).group())) == 1
     if etat == "essai-ouvert":
         assert vu_texte.startswith("Export prêt, au plus 2 h 05 après la demande.Format : ")
         assert "Visionnages estimés : " in vu_texte
