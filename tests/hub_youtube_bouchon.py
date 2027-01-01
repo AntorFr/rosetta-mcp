@@ -76,7 +76,8 @@ def build(port: int):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     data = Path(os.environ.get("ROSETTA_YOUTUBE_DATA") or tempfile.mkdtemp(prefix="bouchon-youtube-"))
     os.environ.update(ROSETTA_AUTH="oidc", ROSETTA_ISSUER=ISSUER, ROSETTA_EXTERNAL_URL=base,
-                      ROSETTA_JWKS_URI=jwks_server(key), ROSETTA_YOUTUBE_DATA=str(data))
+                      ROSETTA_JWKS_URI=jwks_server(key), ROSETTA_YOUTUBE_DATA=str(data),
+                      ROSETTA_GOOGLE_DATA=str(data / "google"))
     for name in ("ROSETTA_AUDIENCE", "ROSETTA_TRUSTED_ISSUERS", "ROSETTA_ADDONS"):
         os.environ.pop(name, None)
 
@@ -105,8 +106,8 @@ def build(port: int):
     export._transport = httpx.MockTransport(handle)
     export.AUTH_URL = f"{base}/bouchon/consentement"
     youtube = sys.modules["rosetta.addons.youtube"]
-    client_file = data / "client_secret.json"
-    data.mkdir(parents=True, exist_ok=True)
+    client_file = data / "google" / "client_secret.json"
+    client_file.parent.mkdir(parents=True, exist_ok=True)
 
     def put_client_file() -> None:
         client_file.write_text(json.dumps({"web": {"client_id": "client-invente.apps.example", "client_secret": "secret-invente"}}))
