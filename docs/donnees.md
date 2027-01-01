@@ -100,8 +100,8 @@ The four stores (google, withings, quotas, github) are read and written as befor
 
 The playlists half is built: `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
 `state.key` and `state_nonces.json`. The `history` grant is written there too, without its `expires_at` yet, by the trial
-(AD-essai-7); `history/<safe>.db`, the views and exports, is not built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the export's
-while an export runs, `job` (its number), `requested_at` (`null` for an export asked before the trial), `retries`, then `looked_at` and `reading`; once ended, `verdict`, `lines` (the hub's sentences, Google's words, the summary) and `ended_at`, with `job`, `requested_at` and `retries` only if an export had been followed: never a token, title nor address (AD-essai-7).
+(AD-essai-7); `history/<safe>.db`, the views and exports, is not built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the following:
+while an export runs, `job` (its number), `requested_at` (`null` for an export asked before the trial), `retries`, then `looked_at` and `reading`; once ended, `verdict`, `lines` (the hub's sentences, Google's words, the summary) and `ended_at`, with `job`, `requested_at` and `retries` only if an export had been followed: never a token, a title, nor a video or archive address (those of `youtube.com`, `youtu.be` and `storage.googleapis.com` are masked in Google's words; AD-essai-7).
 
 ### Concepts
 

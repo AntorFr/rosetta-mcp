@@ -305,6 +305,9 @@ browser ─SSO─► /youtube/…enroll and /history,  │
 hub lifespan ─► daily collection ──► Data Portability API ──► signed archive ──► history/<holder>.db (write)
 ```
 
+The last line is not built. What calls the Data Portability API today is the trial: the return of the history grant asks the export,
+`/youtube/history` follows it and reads the archive, and both write `trial` in `users/<holder>.json` (AD-essai-7).
+
 Durable state is on the `/data` volume only; access tokens and the archive being read are in memory and may be lost.
 
 ### AD-8 — One addon `youtube`, two separate grants
