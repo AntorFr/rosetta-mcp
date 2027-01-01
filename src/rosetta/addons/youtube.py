@@ -864,7 +864,7 @@ async def _looked(sub: str) -> dict | None:
 
 
 def _trial_link(label: str) -> str:
-    return f'<br><br><a href="{html.escape(_enrol_address(_START["history"]))}" style="color:inherit">{label}</a>'
+    return f' <br><a href="{html.escape(_enrol_address(_START["history"]))}" style="color:inherit">{label}</a>'
 
 
 async def history_page(request):

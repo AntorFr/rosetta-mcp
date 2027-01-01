@@ -60,7 +60,6 @@ from ._common import (
     bridged_subject,
     dig,
     enrol_page,
-    google_client,
     http_client,
     new_server,
     open_private,
@@ -121,11 +120,6 @@ def _user_file(sub: str) -> str:
     return user_file(_data_dir(), sub)
 
 
-def _oauth_client() -> dict | str:
-    """client_id/client_secret of the Google OAuth app (client_secret.json)."""
-    return google_client(os.path.join(_data_dir(), "client_secret.json"))
-
-
 def _current_sub() -> str | None:
     return bridged_subject(_data_dir(), _user_file)
 
@@ -148,7 +142,7 @@ async def _access_token(sub: str) -> str | dict:
             f"{os.environ.get('ROSETTA_EXTERNAL_URL', '')}/google/enroll "
             "dans un navigateur pour autoriser l'accès (une seule fois)."
         )}
-    client = _oauth_client()
+    client = _google_oauth.oauth_client()
     if isinstance(client, str):
         return {"error": client}
     async with _client() as http:
@@ -1292,13 +1286,12 @@ async def enroll(request):
     sub = _remote_user(request)
     if not sub:
         return _page("🚪", "Accès refusé", "Cette page passe par le SSO de la maison — pas par la porte de service.", 403)
-    client = _oauth_client()
+    client = _google_oauth.oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)
-    external = os.environ.get("ROSETTA_EXTERNAL_URL", "").rstrip("/")
     params = {
         "client_id": client["client_id"],
-        "redirect_uri": f"{external}/google/callback",
+        "redirect_uri": _google_oauth.callback_address(),
         "response_type": "code",
         "scope": " ".join(SCOPES),
         "access_type": "offline",
@@ -1325,17 +1318,16 @@ async def callback(request):
                      "Ce retour n'appartient pas à la personne connectée : reprendre depuis /google/enroll.", 403)
     if not _consume_state(state):
         return _page("⏳", "Flux invalide ou expiré", "Reprendre depuis /google/enroll — le lien n'est valable que dix minutes.", 400)
-    client = _oauth_client()
+    client = _google_oauth.oauth_client()
     if isinstance(client, str):
         return _page("🧩", "Configuration absente", client, 500)
-    external = os.environ.get("ROSETTA_EXTERNAL_URL", "").rstrip("/")
     async with _client() as http:
         r = await http.post(GOOGLE_TOKEN_URL, data={
             "grant_type": "authorization_code",
             "code": code,
             "client_id": client["client_id"],
             "client_secret": client["client_secret"],
-            "redirect_uri": f"{external}/google/callback",
+            "redirect_uri": _google_oauth.callback_address(),
         })
         data = r.json()
     if r.status_code != 200 or not data.get("refresh_token"):
