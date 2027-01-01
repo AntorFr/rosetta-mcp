@@ -291,3 +291,19 @@ def test_l_essai_ne_se_montre_qu_a_sa_personne_et_derriere_le_sso(maison):
         assert (page.status_code, carte(page.text)[1]) == (
             403, "Cette page passe par le SSO de la maison — pas par la porte de service."), chemin
         assert "Export en préparation" not in page.text
+
+
+@pytest.mark.parametrize("cas, code, attendu", [
+    ("autre-personne", 403, ("Accès refusé", "Ce retour n'appartient pas à la personne connectée.")),
+    ("client-absent", 500, ("Configuration absente",
+                            "Le client Google de la maison n'est pas installé : c'est à l'administrateur de le faire.")),
+])
+def test_un_retour_d_historique_qui_ne_peut_aboutir_n_ecrit_aucun_essai(maison, cas, code, attendu):
+    parametres = maison.google.authorize(depart(maison), "camille")
+    qui = "dominique" if cas == "autre-personne" else "camille"
+    if cas == "client-absent":
+        (maison.dossier / "google" / "client_secret.json").unlink()
+    page = maison.navigateur(RETOUR, qui, **parametres)
+    assert (page.status_code, carte(page.text)) == (code, attendu), page.text
+    assert list(maison.dossier.glob("users/*.json")) == []
+    assert maison.google.requests == []
