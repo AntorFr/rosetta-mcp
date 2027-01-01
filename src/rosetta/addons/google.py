@@ -1315,7 +1315,9 @@ async def callback(request):
         return borrowed
     state = request.query_params.get("state", "")
     code = request.query_params.get("code")
-    sub = _verify_state(state)
+    # This addon's tickets hold no dot: a name the registry does not know is refused here, since
+    # base64 skips the dot and would read the ticket behind an empty name as a good one.
+    sub = None if "." in state else _verify_state(state)
     if not sub or not code:
         return _page("⏳", "Flux invalide ou expiré", "Reprendre depuis /google/enroll — le lien n'est valable que dix minutes.", 400)
     if retour_d_un_autre(request, sub):

@@ -668,7 +668,7 @@ E1_STATES = {
         "🚪", "Accès refusé", "Ce retour n'appartient pas à la personne connectée.", 403),
     "absente": _State(
         "🧩", "Configuration absente",
-        "Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire.", 500),
+        "Le client Google de la maison n'est pas installé : c'est à l'administrateur de le faire.", 500),
     "sans-sso": _State(
         "🚪", "Accès refusé", "Cette page passe par le SSO de la maison — pas par la porte de service.", 403),
 }
@@ -823,12 +823,16 @@ async def history_enroll(request):
 
 async def _finish_history(request, ticket: str):
     refused = request.query_params.get("error")
+    # Read before the checks: the ticket may run out before the verdict is written.
+    asker = _HISTORY.verify(ticket)
     done = await _finish(request, ticket, _HISTORY)
     if isinstance(done, HTMLResponse):
         if refused in history_trial.REFUSALS and done.status_code == E1_STATES["erreur"].status:
             # The ticket was good and Google itself refuses this application: that is the verdict.
-            _keep_trial(_HISTORY.verify(ticket) or "", history_trial.ended(
-                history_trial.REFUSED, f"Mots de Google : {_shown_code(refused, 'inconnu')}"))
+            # This status means every check of the ticket passed, so `asker` is the person it names.
+            async with _trial_lock(asker):
+                _keep_trial(asker, history_trial.ended(
+                    history_trial.REFUSED, f"Mots de Google : {_shown_code(refused, 'inconnu')}"))
             return RedirectResponse(_enrol_address(_TRIAL_PAGE), status_code=302)
         return done
     sub, grant = done
@@ -867,7 +871,11 @@ async def history_page(request):
     sub = remote_user(request)
     if not sub:
         return result_page("sans-sso", half="history")
-    trial = await _looked(sub)
+    return trial_page(await _looked(sub))
+
+
+def trial_page(trial: dict | None) -> HTMLResponse:
+    """E-2 for the trial kept: nothing is asked of Google here (AD-connexion-2)."""
     if not trial:
         return enrol_page("YouTube", "🗓️", "Essai de l'historique",
                           "Un essai dira si Google accepte d'ouvrir votre historique YouTube à Rosetta. "
