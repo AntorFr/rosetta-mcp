@@ -155,25 +155,19 @@ the next request to the agent then returns the address again.
 
 **Failure**: he picks "once" instead of a duration, or refuses → E-1 says what to do again, and a grant given earlier is left as it was.
 
-### P-7 — The trial (the operator, at his desk, before the history half is built)
+### P-7 — The trial (the operator, once; done on 2027-01-01: access open)
 Needs: B-19.
-1. In the Google console he opens the project of the `google` addon (AD-9), enables the two APIs, checks that the consent screen is "in production" and creates an OAuth client of type "Web application" with its three return addresses (AD-9) (steps listed in `README.md`).
-2. On his workstation he runs the trial command of the repository; it opens Google's consent screen, he accepts for 30 days.
-   Google may first warn that the application is not verified: he goes on through "Advanced". The browser then says to go back to the terminal (AD-essai-2).
-3. The command asks for an export, waits, reads it in memory and prints its verdict: access open or refused (with Google's words), delay, format, fields and labels, estimated number of views and oldest date (AD-14). No title, nothing kept.
-4. He gives the verdict to the chain. Open: the history half is built on the observed shape. Refused: he decides on the fallback (AD-15).
+1. In the Google console, the project of the `google` addon and its client serve (AD-9): the two APIs enabled, the consent screen "in production".
+2. Signed in to the house SSO, he opens `/youtube/history`, starts the trial and accepts at Google, for a duration and not "once".
+3. The page says the export is being prepared, then the verdict: access open or refused (with Google's words), delay, format, fields and labels, estimated number of views and oldest date. No title nor address.
+4. He gives the verdict to the chain.
 
-**Failures**: the command is cut, or the workstation goes to sleep → on waking it goes on; if it was stopped, he runs again the command it printed, with the export's number, and accepts again (AD-essai-3).
-Google shows a refusal on its own page and does not come back → the command stops by itself after 15 minutes; the words on that page are the verdict he reports.
-The command ends "without verdict" → it says what to do; this is not a refusal, the history half stays open (AD-essai-4).
-
-This gesture is a command, not a screen: it is the operator's, done once.
+**Failure**: "without verdict" → the page says what to do and offers to start again.
 
 ### P-8 — Put it in service (the operator, once)
 Needs: B-14.
-1. In the Google console, he creates the OAuth client and enables YouTube Data API v3 (`README.md`, "YouTube: the
-   playlists"), then places the client file on the volume.
-2. He opens, in the deployment repository, the gateway door of the addon and its browser routes, which must sit behind the SSO.
+1. In the Google console of the `google` addon's project, he enables YouTube Data API v3; the client, its return address and its file are the `google` addon's (AD-9).
+2. He opens, in the deployment repository, the gateway door of the addon; its browser routes already sit behind the SSO.
 3. He follows P-6. `/health` shows `youtube` as `ok` even without the client file: it is E-1 (« Configuration absente ») or a
    tool answering « non provisionné » that says the file is missing or unreadable.
 

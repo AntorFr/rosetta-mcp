@@ -294,7 +294,7 @@ Target repositories, in merge order:
 ```
 agent ──JWT──► gateway ──► hub /youtube/ ──► youtube addon ──► YouTube Data API   (playlists, search)
                                                │      └──────► history/<holder>.db (read)
-browser ─SSO─► /youtube/…enroll, …callback ────┤
+browser ─SSO─► /youtube/…enroll, /google/callback ┤
                                                └─ users/<holder>.json (two grants)
 hub lifespan ─► daily collection ──► Data Portability API ──► signed archive ──► history/<holder>.db (write)
 ```
@@ -303,27 +303,27 @@ Durable state is on the `/data` volume only; access tokens and the archive being
 
 ### AD-8 — One addon `youtube`, two separate grants
 Binds: B-14, P-6, both halves. Prevents: one half taking the other down, and a consent Google rejects.
-Rule: one module with `identity = "user"`, two grants stored separately, each with its own browser routes
-(`/youtube/enroll` and `/youtube/callback` for the playlists; `/youtube/history/enroll` and
-`/youtube/history/callback` for the history). A request to Google never asks for the scopes of both, nor
-sets `include_granted_scopes`: Google forbids mixing Data Portability scopes with any other. A signed `state` issued for one
-half is refused by the other. A callback replaces a grant only once the new one is complete. Scopes: `youtube` (read and write of the account's
-playlists), `dataportability.myactivity.youtube`.
-Rejected: extending the `google` addon (its holders would all have to consent again, and its scopes cannot be
-mixed); two addons (two doors and two names for one subject).
+Rule: one module with `identity = "user"`, two grants stored separately, each with its own start address
+(`/youtube/enroll` for the playlists, `/youtube/history/enroll` for the history). Both come back to the one Google return
+address of the hub, `/google/callback` (AD-9). A request to Google never asks for the scopes of both, nor
+sets `include_granted_scopes`: Google forbids mixing Data Portability scopes with any other. The `state` is `<use>.<ticket>`
+(`youtube-playlists`, `youtube-history`): the name only says who finishes the grant, the ticket is signed with that use's own key, so a
+changed name opens nothing, and the `google` addon's own states bear no name. A return replaces a grant only once the new one is complete.
+Scopes: `youtube` (read and write of the account's playlists), `dataportability.myactivity.youtube`.
+Rejected: extending the `google` addon's grant (its holders would all have to consent again, and its scopes cannot be
+mixed); two addons (two doors and two names for one subject); one return address per addon (one more to declare at Google and to open
+at the ingress for each use; operator's decision, 2026-12-27).
 
-### AD-9 — The addon reads its own client file, from the existing Google project
-Binds: P-7, P-8. Prevents: a change of Google project requiring a change of code.
-Rule: the client is read from `client_secret.json` in the addon's own directory, never from the `google` store; it is
-never in the environment, the image or the repository. The OAuth client belongs to the Google project that already serves the
-`google` addon (operator's decision, 2026-12-26). A project apart is created only if a problem appears: Google refuses the history
-scope to this project, or puts its other accesses at risk. Moving then means replacing the file and giving both grants again.
+### AD-9 — One connection to Google, lent by the `google` addon
+Binds: P-7, P-8, `google`, `youtube`. Prevents: a second client file and return address to provision and keep.
+Rule: `_google_oauth.py` holds the connection: the client file `client_secret.json` under `ROSETTA_GOOGLE_DATA`, the return address
+`<ROSETTA_EXTERNAL_URL>/google/callback`, and the registry of the uses that borrow it; the `google` addon's callback hands a named `state` to its use
+before doing anything of its own. The file is never in the environment, the image or the repository. Only the client and the return are shared: each use keeps
+its scopes, its ticket key and its grant, in its own addon's directory (operator's decision, 2026-12-27, which replaces the 2026-12-26 choice of a client file of the addon's own).
 Known cost: the project's publication status, its Google review and a suspension are shared with Gmail and Calendar, and a holder who
-removes the application's access in their Google account removes it for the three addon uses at once.
-One client serves the hub and the trial: type "Web application", with three return addresses declared at Google: the two callbacks of AD-8
-under `ROSETTA_EXTERNAL_URL`, and `http://localhost:<port>/` for the trial, on one fixed port that `README.md` names. The trial reads the
-same downloaded file, from a path given on its command line.
-Rejected: a project apart from the start (one more project to create and keep, for a risk not yet seen).
+removes the application's access in their Google account removes it for the three addon uses at once. Moving the history to a project apart, if Google ever
+requires it, now takes code.
+Rejected: a client file and a return address of `youtube`'s own.
 
 ### AD-10 — The daily export is driven by the hub itself
 Binds: B-15, `main.py`, the `youtube` addon. Prevents: a collection that only happens when somebody asks, and an
@@ -341,16 +341,20 @@ Binds: B-15, B-16. Prevents: a gap or a double at the seam of two exports.
 Rule: the first export has no start; each later one starts one day before the end (`exportTime`) of the last complete one. The
 uniqueness is the store's (`docs/donnees.md`). Views and the end of the export are recorded in one transaction. A failed job is retried at
 Google up to three times (its limit), then left as failed and a new one is asked the next day from the same start.
-Assumed until the trial says so (AD-14): an export without a start brings the whole past; the archive offers JSON. Its verdict is written here before the history is designed.
+Observed by the trial (AD-14, 2027-01-01): an export without a start brought the whole past (oldest view 2011-10-15), as a ZIP of 8.7 MiB holding 2 JSON files, ready 45 minutes at most after the request.
 
 ### AD-12 — Only watched videos are kept
 Binds: B-15, B-18. Prevents: a tranche storing searches, subscriptions, likes or ads because they are in the same archive.
 Rule: what is not recognised as the viewing of a video is dropped at reading and counted; the recognition does not
 depend on the language of the account alone. The archive is untrusted input: read from memory or a private temporary file removed
 afterwards, bounded in size compressed and expanded, only the activity file opened, never extracted by name to disk.
-Given by the trial (AD-14), and written here before the history is designed: which fields tell a view from a like, an ad or a YouTube Music listening, and whether labels
-are translated. Google's schema gives the field names (`title`, `titleUrl`, `subtitles`, `time`, `products`,
-`details`, `activityControls`), not that.
+Observed by the trial (AD-14, 2027-01-01; one account, 113 042 records, all dated): fields `header`, `title`, `titleUrl` (absent from 327),
+`subtitles` (`name`, `url`), `description`, `time`, `products`, `details` (`name`), `activityControls`; no other. An ad bears `details`
+("From Google Ads"). A view is titled "Watched …"; likes ("Liked"), dislikes ("Disliked"), searches, visits, subscriptions, saves and shares bear their own label, and
+some of them the "YouTube watch history" control and a `watch` address: neither tells a view. YouTube Music is told by `header`. The labels were English.
+Rule: a view is a record whose `header` is `YouTube`, without `details`, whose title opens with a "watched" label (French or English).
+Not shown by the trial, for the history tranche to settle: what the 53 records of the watch history without an address and with an unknown label are, and how a withdrawn
+video appears.
 
 ### AD-13 — Every history answer says how far it knows
 Binds: B-16, B-17. Prevents: "not found" being read as "never watched".
@@ -372,11 +376,11 @@ archive; the other counts are given per combination of closed values, kind of ad
 The number of views is an estimate by a rule the command states (a video address, no `details`): the exact rule of AD-12 is drawn from this
 output. Interrupted, it has lost its grant: it has printed the job's number as soon as it had it, and started again with that number and a new
 grant it follows the same export; if Google does not allow it, it says when a new one can be asked (24 hours). Fixtures of the suite are invented, on the observed shape.
-Facts read in Google's documentation on 2026-12-26, not tried: `myactivity.youtube` is a *restricted* scope and accepts a
+Facts read in Google's documentation on 2026-12-26: `myactivity.youtube` is a *restricted* scope and accepts a
 start time; one export per 24 hours; grant of 30 or 180 days; 7 days only while the application is in *Testing*, hence
 "in production"; archive addresses valid 6 hours, data 14 days.
-What only the trial can say: whether an unverified application "in production" with fewer than 100 users may obtain this restricted scope.
-Google's general help page exempts such applications; the Data Portability pages do not mention the exemption.
+**Verdict (2027-01-01): access open.** The operator played the trial in production, from the hub's page (AD-essai-7), not from his workstation (his decision of
+2026-12-27): the unverified application "in production" obtained the restricted scope. The history half is built; AD-15 does not apply.
 
 ### AD-15 — If Google refuses the history access, the operator decides then
 Binds: B-15, B-19. Prevents: building an import nobody may need.
@@ -468,6 +472,13 @@ Binds: the stub of the `youtube` section; all its tranches. Prevents: one fake p
 Rule: `tests/google_simule.py`, one object with its own clock: consent (accepted, refused, without the box, blocked), token, `initiate`, state, retry, storage. It answers through `httpx.MockTransport`, except the return of the consent, a real HTTP request to the command's listener on `127.0.0.1:8714` (the port must be free); the command is run whole, its transport, its clock, its wait and the opening of the browser being what the fake replaces,
 through module-level hooks as elsewhere in the package (a test may also lower a limit or force an unexpected failure). No option nor variable of the command points it at another Google. To run the command in its own process against the fake, `tests/essai_youtube_bouchon.py` (command line in its header; `<setup.json>` must give `archives`, a list of file paths, the other keys being read in the launcher), used by `tests/test_youtube_essai_ensemble.py`. Archives are built by `tests/archives_youtube.py`, from invented records, in French and in English.
 
+### AD-essai-7 — The trial played on the hub
+Binds: AD-9, AD-14, P-7, `_youtube_trial.py`. Prevents: a trial that needs a workstation and a second client setup.
+Rule: `/youtube/history/enroll` asks the history grant, the return asks Google for an export, and `/youtube/history` says where it stands, then the verdict, without a title nor an
+address. The trial is kept under `trial` in the holder's record; Google is asked at most once a minute, when the page is read; the page reloads itself every five minutes.
+Both pages sit behind the SSO. The page is the trial's instrument, its verdict given: the history tranche replaces it by the E-1 "Historique ouvert" state and the collection (AD-10).
+The command of AD-essai-1 to AD-essai-4 stays in the repository, unused.
+
 ### Interfaces of `youtube`
 
 Both halves as designed. Built today: the six playlist tools and the two playlists routes; `history_search`,
@@ -505,13 +516,13 @@ Champs inconnus : aucun
 Visionnages estimés : 41 378 (adresse watch ou shorts, sans details). Le plus ancien : 2014-03-02.
 ```
 
-Browser routes: the four of AD-8, `GET`, in `open_paths`, therefore behind the SSO of the ingress. No other route (only the
-two of the playlists exist today).
+Browser routes, `GET`, behind the SSO of the ingress: `/youtube/enroll` and `/youtube/history/enroll` (AD-8), the return being `google`'s `/google/callback`;
+until the history tranche, also the trial's page `/youtube/history` (AD-essai-7).
 
 ### Deployment, security and stub of `youtube`
 
 - **Deployment**: same image, same volume, same single replica. New variable `ROSETTA_YOUTUBE_DATA` (default `/data/youtube`), so nothing to set.
-  In `k8s-home-lab`, last: the four browser routes on the SSO ingress, the door of the addon in the gateway and its
+  In `k8s-home-lab`: the browser routes are on the SSO ingress since the trial (opened by the operator, 2026-12-27); last, the door of the addon in the gateway and its
   policy. They change who can reach what: they are the operator's. The image tag is no gesture of this epic: Renovate raises it there once the
   `v*` tag of this repository has published the image; the operator merges the door after that, `/health` listing `youtube`. Until then the addon is mounted but unreachable
   through the gateway. Saving: the volume's, nothing new; a loss is recoverable (`docs/donnees.md`). Seeing that it works: a tool call for the

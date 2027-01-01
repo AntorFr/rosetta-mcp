@@ -97,9 +97,10 @@ The four stores (google, withings, quotas, github) are read and written as befor
 
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
-The playlists half is built: `client_secret.json`, `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
+The playlists half is built: `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
 `state.key` and `state_nonces.json`. The history half (the `history` grant, `history/<safe>.db`, the views and exports) is not
-built yet. The trial command (P-7) stores nothing.
+built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the export's
+number, its dates, then its verdict and summary, never a token, title nor address (AD-essai-7).
 
 ### Concepts
 
@@ -128,7 +129,6 @@ Invariants:
 
 | File | Content |
 |---|---|
-| `client_secret.json` | provisioned by the operator, same format as Google's |
 | `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); `expires_at` is the end given by Google; written atomically |
 | `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included |
 | `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google; the tickets of each half are signed with a key derived from `state.key` and the name of the half (AD-playlists-1) |

@@ -46,7 +46,7 @@ Mock-up: `docs/maquettes/accord-youtube.html`. The page shows no video title and
 | return started by another person | Accès refusé | Ce retour n'appartient pas à la personne connectée. |
 | addon not provisioned | Configuration absente | Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire. |
 
-How each state is reached, and what identifies it. "Half" is the one of the return address Google called, whatever the ticket says; « Recommencer » leads
+How each state is reached, and what identifies it. "Half" is the one the `state` names before its ticket (AD-8), whatever the ticket says; « Recommencer » leads
 to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the playlists, `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll` for the history. Above the title the card always says « Rosetta · YouTube », the browser tab « rosetta — YouTube ».
 *date* is written « 24 juin 2027 » (« 1er juillet 2027 »), in the house time zone. *code* is Google's own (« server_error »), or « HTTP 503 », « injoignable », « sans_jeton », « inconnu ».
 
