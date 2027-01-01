@@ -42,7 +42,7 @@ change. The history tranche removes it. Each state answers 200; opened with nobo
 |---|---|---|---|
 | no trial yet | `essai-aucun` | 🗓️ Essai de l'historique | Un essai dira si Google accepte d'ouvrir votre historique YouTube à Rosetta. Sur la page de Google, cocher l'historique et choisir une durée, pas « une seule fois ». — « Commencer l'essai » |
 | export under way | `essai-cours` | ⏳ Export en préparation | Google prépare l'export depuis *HH:MM*. Cela peut prendre plusieurs heures. Cette page peut être fermée et rouverte plus tard, elle se relit toute seule toutes les cinq minutes. — (« depuis *HH:MM* » left out when the export followed was asked before the trial; no link) |
-| access open | `essai-ouvert` | ✅ Accès ouvert | « Export prêt, au plus 45 min après la demande. » (« 2 h 05 » beyond an hour; « Export prêt, délai inconnu. » when Google gives no date), then the summary of AD-essai-5, one line each: « Format : … », « Enregistrements : …, dont … sans date lisible. », « Champs : … », « Champs inconnus : … », one line per combination with its count, « Visionnages estimés : … Le plus ancien : … » — no link. Archive not received or not read: after the delay, one line saying why |
+| access open | `essai-ouvert` | ✅ Accès ouvert | « Export prêt, au plus 45 min après la demande. » (« 2 h 05 » beyond an hour; « Export prêt, délai inconnu. » when Google gives no date), then the summary of AD-essai-5, one line each: « Format : … », « Enregistrements : …, dont … sans date lisible. », « Champs : … », « Champs inconnus : … », one line per combination (« 90 608 YouTube | YouTube | YouTube watch history | – | adresse watch | « Watched » (vu, en) »: count, `header`, `products`, `activityControls`, `details`, kind of address, label, « – » for an empty value), « Visionnages estimés : … Le plus ancien : … » — no link. Archive without a summary: table below |
 | access refused | `essai-refuse` | 🛑 Accès refusé par Google | « Mots de Google : … » — « Recommencer l'essai » |
 | undecided | `essai-sans-verdict` | ❔ Sans verdict | « Mots de Google : … » when Google answered, then the sentence of the cause (table below) — « Recommencer l'essai » |
 
@@ -64,6 +64,13 @@ Both links lead to `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll`. How each sta
 | export failed after its retries, or cancelled | L'export a échoué ou a été annulé chez Google : recommencer après 24 h. |
 | a number of unexpected shape | Google a rendu un numéro d'export d'une forme inattendue. |
 | anything else | Google's words alone |
+
+| Access open, archive without a full summary | Shown |
+|---|---|
+| not received from Google's storage | the delay, then « Archive non reçue (*reason*). », or « Archive non reçue (*reason*, HTTP *status*). »; *reason* is the operator's key: `none`, `address`, `host`, `redirect`, `refused`, `too_large` |
+| received, its reading fails | the delay, then « Archive reçue, non lue (*kind of error*). » |
+| received, not a readable activity archive (HTML, damaged, too large once expanded, unknown) | the delay, the sentence of AD-essai-5 that says it, then the summary's lines that exist, « Format : … » at least |
+| its reading already stopped the hub once | « Export prêt. », then « Archive non lue : sa lecture a déjà été interrompue une fois. » |
 
 Every other return of the history grant (declined, box unticked, "once", expired link, another person, client file absent, another error of Google) shows E-1 for the history, and no trial is written.
 The stub's `essai-sans-verdict` shows the API not enabled.
@@ -96,7 +103,7 @@ to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the
 | duration "once" chosen | `duree` | ⏳ | history only: Google lists the access asked but gives no lasting token; never `sans_jeton` for this half | 400 |
 | refused or box left unticked | `refus` | ✋ | the person declined, or Google's answer does not list the access asked (box left unticked) | 400 |
 | link expired or already used | `expire` | ⏳ | the return names a half but its ticket is absent, altered, over ten minutes old, already presented, or of another use (a return that names no known use gets `google`'s page, AD-connexion-1) | 400 |
-| Google fails | `erreur` | 🛑 | Google returns another error (its code; when it has none that is made of 40 lower-case letters, digits or `_` at most: `HTTP <status>` if Google answered the hub, `inconnu` if the code came through the browser's return), does not answer (`injoignable`), or, for the playlists, lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
+| Google fails | `erreur` | 🛑 | Google returns another error, except for the history the four that are its refusal of the application (E-2, `essai-refuse`) (its code; when it has none that is made of 40 lower-case letters, digits or `_` at most: `HTTP <status>` if Google answered the hub, `inconnu` if the code came through the browser's return), does not answer (`injoignable`), or, for the playlists, lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
 | return started by another person | `autre` | 🚪 | the person signed in is not the one who started | 403 |
 | addon not provisioned | `absente` | 🧩 | the client file is absent or unreadable, at the start or on return | 500 |
 
