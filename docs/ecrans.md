@@ -5,7 +5,7 @@ machine endpoints (`/health`, `/`, `/.well-known/oauth-protected-resource`). Wha
 person sees are the **enrolment pages** of the user-data addons, in the browser: the result of a grant, and for `quotas`
 a form to paste a token (`/quotas/enroll`).
 The quality epic added none: the human gestures of its journeys are a file edit, a command or a pull request.
-The holder's gestures of the YouTube journeys are requests to an agent, except the grant (`docs/parcours.md`). Its result page is E-1 below; the history half is not built yet, so the two states only it provokes are seen on the stub hub only.
+The holder's gestures of the YouTube journeys are requests to an agent, except the grant (`docs/parcours.md`). Its result page is E-1 below; its « Historique ouvert » state is seen on the stub hub only until the history half is built: meanwhile the history grant lands on E-2.
 
 ## Format
 
@@ -35,15 +35,20 @@ Usages: no account menu, no navigation, no theme switch; at most one link, "Reco
 
 ### E-2 — The history trial (temporary)
 
-The card of E-1, as built in the session of 2026-12-27 (AD-essai-7); no mock-up of its own. The history tranche removes it.
+The shared card (`enrol_page`), « Rosetta · YouTube » above the title, as built in the session of 2026-12-27 (AD-essai-7); no mock-up of its own: the card is E-1's, only the words
+change. The history tranche removes it. Each state answers 200; opened with nobody signed in, it is E-1's `sans-sso` (403).
 
-| State | Title | Content, link |
-|---|---|---|
-| no trial yet | Essai de l'historique | what the trial does and what to tick at Google — « Commencer l'essai » |
-| export under way | Export en préparation | since when, that it may take hours; reloads itself every five minutes |
-| access open | Accès ouvert | the summary without title nor address (AD-essai-5) |
-| access refused | Accès refusé par Google | Google's words — « Recommencer l'essai » |
-| undecided | Sans verdict | Google's words and what to do — « Recommencer l'essai » |
+| State | Name in the stub | Glyph, title | Text, then link |
+|---|---|---|---|
+| no trial yet | `essai-aucun` | 🗓️ Essai de l'historique | Un essai dira si Google accepte d'ouvrir votre historique YouTube à Rosetta. Sur la page de Google, cocher l'historique et choisir une durée, pas « une seule fois ». — « Commencer l'essai » |
+| export under way | `essai-cours` | ⏳ Export en préparation | Google prépare l'export depuis *HH:MM*. Cela peut prendre plusieurs heures. Cette page peut être fermée et rouverte plus tard, elle se relit toute seule toutes les cinq minutes. — (« depuis *HH:MM* » left out when the export followed was asked before the trial; no link) |
+| access open | `essai-ouvert` | ✅ Accès ouvert | the delay, then the summary without title nor address (AD-essai-5), one line each — no link |
+| access refused | `essai-refuse` | 🛑 Accès refusé par Google | « Mots de Google : … » — « Recommencer l'essai » |
+| undecided | `essai-sans-verdict` | ❔ Sans verdict | Google's words if any, and what to do — « Recommencer l'essai » |
+
+Both links lead to `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll`. A start that does not reach Google's export (declined, "once", expired link, another person, client file absent) shows E-1 for the history instead.
+Extreme content: a summary of some thirty lines makes the card taller and the page scrolls down; a long line or Google's 500 characters wrap inside the card, never sideways at 390 px (`essai-ouvert` carries such a summary, `essai-refuse` such words).
+Loading: reading the archive can hold the page for some seconds, the browser shows its own wait. Offline: not applicable, one answer of the server.
 
 ### E-1 — Result of a YouTube grant
 
@@ -70,7 +75,7 @@ to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the
 | history granted | `historique` | 🗓️ | same, for the history, with a duration | 200 |
 | duration "once" chosen | `duree` | ⏳ | history only: Google lists the access asked but gives no lasting token; never `sans_jeton` for this half | 400 |
 | refused or box left unticked | `refus` | ✋ | the person declined, or Google's answer does not list the access asked (box left unticked) | 400 |
-| link expired or already used | `expire` | ⏳ | the return bears a ticket that is absent, altered, over ten minutes old, already presented, or of the other half | 400 |
+| link expired or already used | `expire` | ⏳ | the return names a half but its ticket is absent, altered, over ten minutes old, already presented, or of another use (a return that names no known use gets `google`'s page, AD-connexion-1) | 400 |
 | Google fails | `erreur` | 🛑 | Google returns another error (its code; when it has none that is made of 40 lower-case letters, digits or `_` at most: `HTTP <status>` if Google answered the hub, `inconnu` if the code came through the browser's return), does not answer (`injoignable`), or, for the playlists, lists the access asked but gives no lasting token (`sans_jeton`) | 502 |
 | return started by another person | `autre` | 🚪 | the person signed in is not the one who started | 403 |
 | addon not provisioned | `absente` | 🧩 | the client file is absent or unreadable, at the start or on return | 500 |
@@ -78,7 +83,7 @@ to that half's starting address: `<ROSETTA_EXTERNAL_URL>/youtube/enroll` for the
 Whatever the state other than the first two, a grant given earlier is left as it was. Variant of « Accès refusé », when the starting address or the return is opened with nobody signed in (403, stub name `sans-sso`):
 « Cette page passe par le SSO de la maison — pas par la porte de service. », the sentence `google` already uses.
 The stub hub of `tests/` opens each one at `/bouchon/etats/<name>` (dates and codes invented); `refus`, `expire` and `erreur` are shown there for the playlists, `duree` for the history. Slice `rosetta-youtube-playlists` builds the page and all its states; the
-two that only the history provokes are met for real with `rosetta-youtube-historique`.
+two that only the history provokes are met for real with its grant: « Durée à revoir » since the trial on the hub, « Historique ouvert » with `rosetta-youtube-historique`.
 
 Extreme content: the only variable parts are a date and a code of 40 characters at most; the code wraps inside the card, which never scrolls sideways at 390 px. The stub hub shows it at `/bouchon/etats/erreur-longue`, with a 40-character code.
 Empty, loading and offline: not applicable — the page is a single answer of the server; before it, the browser shows Google's.
