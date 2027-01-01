@@ -84,8 +84,8 @@ standard **without any functional change**. Product behaviour is described in
 # YouTube — find what I watched, keep my playlists
 
 The `youtube` addon works on the caller's own YouTube account, like `google` does on a mailbox.
-Built: the playlists half (P-9, and P-6 steps 1 to 3 for the playlists) and the trial command of P-7. The history half is not
-built yet.
+Built: the playlists half (P-9, and P-6 steps 1 to 3 for the playlists), the trial of P-7, and the history half but for the announcement
+of its end and its renewal (P-6 step 4, B-17).
 It has two independent halves: **playlists** (YouTube Data API v3) and **watch history** (the
 official activity export, Data Portability API). Each half works when the other is not
 granted, expired or refused by Google.
@@ -143,11 +143,11 @@ Needs: B-10, B-12, B-16, B-17, B-18.
 **Failure**: the video was watched this morning and the last export stops last night → nothing
 matches, and the answer says up to when the history is known; the agent says so instead of "you never watched it".
 
-### P-6 — Give the grants, then renew (the holder, once, then at most every 180 days)
+### P-6 — Give the grants, then renew (the holder, once, then each time the duration chosen ends: a year at most)
 Needs: B-14, B-15, B-17.
-1. The agent's first attempt returns an address and, for the history, the instruction "choose 180 days". He opens it in a browser behind the house SSO.
+1. The agent's first attempt returns an address and, for the history, the instruction "choose the longest duration offered". He opens it in a browser behind the house SSO.
 2. Google shows its own consent screen; he accepts.
-3. He lands on the result page (**E-1**), which says which half is open, and until when for the history. Until the history is built, its grant lands on the trial page (E-2).
+3. He lands on the result page (**E-1**), which says which half is open, and until when for the history.
 4. Within 14 days of the end, the agent's history answers carry the date and the address; he does steps 1 to 3 again.
 
 For the playlists there is no duration to choose: he picks the Google account, and the channel if he has several, whose playlists he wants. The grant lasts until he withdraws it at Google;
@@ -158,11 +158,11 @@ the next request to the agent then returns the address again.
 ### P-7 — The trial (the operator, once; done on 2027-01-01: access open)
 Needs: B-19.
 1. In the Google console, the project of the `google` addon and its client serve (AD-9): the two APIs enabled, the consent screen "in production".
-2. Signed in to the house SSO, he opens `/youtube/history`, starts the trial and accepts at Google, for a duration and not "once".
-3. The page says the export is being prepared, then the verdict: access open or refused (with Google's words), delay, format, fields and labels, estimated number of views and oldest date. No title nor address.
-4. He gives the verdict to the chain.
+2. Signed in to the house SSO, he opens `/youtube/history`, starts the trial and accepts at Google, for a duration and not "once" (this page was the trial's; it is gone with the history half).
+3. The page said the export is being prepared, then gave the verdict: access open or refused (with Google's words), delay, format, fields and labels, estimated number of views and oldest date. No title nor address.
+4. He gave the verdict to the chain.
 
-**Failure**: "without verdict" → the page says what to do and offers to start again.
+**Failure**: "without verdict" → the page said what to do and offered to start again.
 
 ### P-8 — Put it in service (the operator, once)
 Needs: B-14.

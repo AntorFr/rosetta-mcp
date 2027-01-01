@@ -1,7 +1,7 @@
 # Rosetta — data
 
 Rosetta has no shared database. Its state is a set of **per-subject files** written by the
-user-data addons, under a volume; the watch history of `youtube`, not built yet, is to be one small SQLite file per
+user-data addons, under a volume; the watch history of `youtube` is one small SQLite file per
 subject (last section, which also holds the playlists grant of `youtube`). Everything below, that section excepted, is
 read from the code (`src/rosetta/addons/_common.py` and the addons that write them); a field the
 code does not write is not listed.
@@ -97,10 +97,9 @@ The four stores (google, withings, quotas, github) are read and written as befor
 
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
-The playlists half is built: `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
-`state.key` and `state_nonces.json`. The `history` grant is written there too, without its `expires_at` yet, by the trial
-(AD-essai-7); `history/<safe>.db`, the views and exports, is not built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the export's
-number, its dates, then its verdict and summary, never a token, title nor address (AD-essai-7).
+`users/<safe>.json` holds the grants, `history/<safe>.db` the views and the exports that brought them, `identity_bridge.json`,
+`state.key` and `state_nonces.json` are as for Google. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on
+the hub left a `trial` key in the record of the person who played it, which the collection removes (AD-historique-2).
 
 ### Concepts
 
@@ -129,8 +128,8 @@ Invariants:
 
 | File | Content |
 |---|---|
-| `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); a `history` grant without `expires_at` (given during the trial) counts as absent and is given again once, and the history tranche drops `trial`; `expires_at` is the end of the grant, given by Google, or the instant a revocation was noticed (AD-13, written by the daily collection or a call); written atomically |
-| `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included |
+| `users/<safe>.json` | `{"sub", "grants": {"playlists": {"refresh_token", "scopes", "enrolled_at"}, "history": {"refresh_token", "scopes", "enrolled_at", "expires_at"}}}` — a half is absent until granted (1); `expires_at`, epoch seconds, is the end of the grant, given by Google, or the instant a revocation was noticed (AD-13, written by the daily collection or a call); a `history` grant without it was given during the trial: it serves as it is, and its end is worked out (AD-historique-2); written atomically |
+| `history/<safe>.db` | the views and exports of that subject (SQLite), born `0600`, `-wal` and `-shm` included; `<safe>` is the name of the subject's file in `users/`, old names included; created by the collection, never by a tool |
 | `identity_bridge.json`, `state.key`, `state_nonces.json` | as for Google; the tickets of each half are signed with a key derived from `state.key` and the name of the half (AD-playlists-1) |
 
 In `grants.playlists`: `refresh_token` string, `scopes` list of strings as Google granted them, `enrolled_at` epoch seconds; no end date, Google gives none. Giving one half
@@ -138,31 +137,37 @@ again rewrites that half only. A grant Google no longer honours stays in the fil
 
 ### `history/<safe>.db`
 
+Every instant is an INTEGER, microseconds since the epoch, UTC: one value whatever the number of decimals Google writes, so that (2) holds.
+
 | Table | Column | Rule |
 |---|---|---|
 | `view` | `id` | primary key |
-| | `watched_at` | NOT NULL, UTC instant as Google gives it |
+| | `watched_at` | NOT NULL, instant of the view, as Google gives it |
 | | `video_id` | nullable: absent when Google gives no address (withdrawn video) |
-| | `title` | NOT NULL, without the "watched" label; the raw label when Google gives no title |
+| | `title` | NOT NULL, as Google writes it, without the "watched" label; the whole text when there is no address (« Vous avez regardé une vidéo qui a été supprimée »); the address itself when Google gives only that |
 | | `channel` | nullable: absent when Google gives none |
 | | `export_id` | nullable reference to `export`, `ON DELETE SET NULL`: which export brought it first |
 | `export` | `id` | primary key |
 | | `job_id` | NOT NULL, UNIQUE: Google's job |
-| | `requested_at` | NOT NULL |
-| | `since` | nullable: absent for an export of the whole past |
+| | `requested_at` | NOT NULL; for an export found already asked at Google, AD-historique-4 |
+| | `since` | nullable: absent for an export of the whole past; the start asked from Google |
 | | `until` | nullable until complete: the instant up to which the history is known |
 | | `state` | NOT NULL, CHECK in (`running`, `done`, `failed`) |
-| | `retries` | NOT NULL, default 0, CHECK between 0 and 3 |
+| | `retries` | NOT NULL, default 0, CHECK between 0 and 3 (written by `rosetta-youtube-duree`) |
+| | `reading` | NOT NULL, default 0, CHECK in (0, 1): its archive was being read; found at 1 by a hub that starts, the last reading killed it (AD-historique-4) |
 
-- (2) unique index on `view (watched_at, coalesce(video_id, title))`; receiving a view again is not an error.
+- (2) unique index on `view (watched_at, coalesce(video_id, title))`; receiving a view again is not an error. Carried by the code, in the same transaction: a view received
+  without an address is not added when one is already kept at that very instant (the video was withdrawn between two exports, or the account changed language).
 - (3) unique partial index on `export (state) WHERE state = 'running'`.
 - (1) and (5) are carried by the file layout, not by a constraint: JSON keys and one file per subject.
-- Search index: full text over `title` and `channel`, insensitive to case and accents (words of B-16); index on
-  `watched_at` (period, newest first).
+- CHECK `(state = 'done') = (until IS NOT NULL)`.
+- Search index: `view_words`, an FTS5 table without content (`content=''`), `rowid` = `view.id`, filled in the transaction that adds the view with its title and channel folded by the
+  code (case, accents, « œ » and « æ » undone), the words asked being folded the same way (words of B-16); index on `watched_at` (period, newest first; oldest view).
+  Views are never changed nor removed one by one, so the index never has to be.
 - Physical: SQLite of the Python standard library, WAL, `synchronous=FULL`, `foreign_keys` on, one writer
   (single replica, AD-doc-18); the volume is a local disk, never NFS.
 - Tenancy: one file per subject; no query spans two subjects.
-- Schema version noted in the file from the start (`user_version`). No upgrade mechanism now: it is built with
+- Schema version noted in the file from the start (`user_version` = 1). No upgrade mechanism now: it is built with
   the first change of schema. A file newer than the code is refused with a clear message.
 
 ### Rights

@@ -57,20 +57,21 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   `google_client` (reading of a Google OAuth client file, used by `google`, `youtube` and the trial).
 - `src/rosetta/addons/youtube.py` — the caller's YouTube playlists: the start of the two grants (`/youtube/enroll`,
   `/youtube/history/enroll`) and their end, handed over by `_google_oauth`, the result page of a grant (the table of states of E-1),
-  the page of the history trial (`/youtube/history`, E-2), and six tools over the YouTube Data API
-  that all take one path to it (`_youtube`: client file, identity, grant, access token); AD-playlists-1 to AD-playlists-6.
+  six tools over the YouTube Data API that all take one path to it (`_youtube`: client file, identity, grant, access token;
+  AD-playlists-1 to AD-playlists-6), two over the history kept here, and the `background` of the collection (AD-historique-1 to AD-historique-6).
 - `src/rosetta/addons/_google_oauth.py` — the one connection to Google, lent by the `google` addon: its client file, the return
   address `/google/callback`, and the registry of the uses that borrow them (AD-9, AD-connexion-1).
-- `src/rosetta/addons/_youtube_trial.py` — the history trial played on the hub: asks for the export, looks where it stands, keeps
-  the verdict without a title nor an address (AD-essai-7).
+- `src/rosetta/addons/_youtube_history.py` — one holder's `history/<safe>.db`: its schema, the recording of an export and its views, the search and
+  the figures of the status (AD-historique-4, AD-historique-5).
+- `src/rosetta/addons/_youtube_collect.py` — the daily collection: who is due, the request, the follow-up, the reception (AD-historique-4).
 - `src/rosetta/addons/_youtube_export.py` — Google's side of a YouTube activity export (consent address,
   tokens in memory, export job, reception of the archive); prints and writes nothing (AD-essai-1 to AD-essai-3).
   `youtube` takes its consent address, code exchange and token renewal from it, with its own scope (no PKCE there).
 - `src/rosetta/addons/_youtube_archive.py` — bounded reading of the archives in memory and their summary
-  without content, `summarize(...).text()` (AD-essai-5).
+  without content, `summarize(...).text()` (AD-essai-5); the views of an export, for the collection (AD-historique-3).
 - `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (P-7),
   its conversation and its three endings (AD-essai-4), over the two modules above.
-- The optional `background` of the contract (AD-10, not built yet): a coroutine run by the hub beside the addon; only `youtube` will have one.
+- The optional `background` of the contract (AD-10, AD-historique-1): a coroutine run by the hub beside the addon; only `youtube` has one.
 - Persistence: per-subject files, see `docs/donnees.md`. The hub itself keeps no state.
 
 ### Security
@@ -287,7 +288,7 @@ without a station, error payload), exercised through the four public tools.
 Decisions of the `rosetta-youtube` epic. Needs, journeys and vocabulary: `docs/parcours.md`; page: `docs/ecrans.md`;
 data: `docs/donnees.md`. Built so far: the trial command (AD-essai-1 to AD-essai-6) and the playlists half of the `youtube`
 addon, its grant, page and tools (AD-playlists-1 to AD-playlists-6), the connection shared with `google` and the trial on the hub
-(AD-connexion-1, AD-connexion-2, AD-essai-7); of the history half, the grant exists, its store, tools and the `background` hook are not in the code yet. The diagram below shows both halves.
+(AD-connexion-1), and the history half (AD-historique-1 to AD-historique-6) but for what announces the end of its grant, renews it and retries a failed export (`rosetta-youtube-duree`). The diagram below shows both halves.
 
 Target repositories, in merge order:
 
@@ -357,15 +358,13 @@ Observed by the trial (AD-14, 2027-01-01; one account, 113 042 records, all date
 `subtitles` (`name`, `url`), `description`, `time`, `products`, `details` (`name`), `activityControls`; no other. An ad bears `details`
 ("From Google Ads"). A view is titled "Watched …"; likes ("Liked"), dislikes ("Disliked"), searches, visits, subscriptions, saves and shares bear their own label, and
 some of them the "YouTube watch history" control and a `watch` address: neither tells a view. YouTube Music is told by `header`. The labels were English.
-Rule: a view is a record whose `header` is `YouTube`, without `details`, whose title opens with a "watched" label (French or English).
-Not shown by the trial, for the history tranche to settle: what the 53 records of the watch history without an address and with an unknown label are, and how a withdrawn
-video appears.
+Rule: a view is a record whose `header` is `YouTube`, without `details`, whose title opens with a "watched" label (French or English). Detail, and what the trial left open: AD-historique-3.
 
 ### AD-13 — Every history answer says how far it knows
 Binds: B-16, B-17. Prevents: "not found" being read as "never watched".
 Rule: the search result and the status always carry the instant up to which history is known (null before
 the first export) and the state of the grant: valid, near its end (14 days or less), ended, or absent; with its end date, and the
-renewal address in all but the first. The end is the one Google gives (`refresh_token_expires_in`); a refresh refused as revoked
+renewal address in all but the first. The end is the one Google gives (`refresh_token_expires_in`; AD-historique-2); a refresh refused as revoked
 (`invalid_grant`) makes it ended at once, recorded by setting `expires_at` to that instant so that a restart keeps it, and stops the collection of that holder. Ended or absent, the search still answers from the store.
 
 ### AD-14 — The real access is proved before the history is built
@@ -383,7 +382,8 @@ output. Interrupted, it has lost its grant: it has printed the job's number as s
 grant it follows the same export; if Google does not allow it, it says when a new one can be asked (24 hours). Fixtures of the suite are invented, on the observed shape.
 Facts read in Google's documentation on 2026-12-26: `myactivity.youtube` is a *restricted* scope and accepts a
 start time; one export per 24 hours; grant of 30 or 180 days; 7 days only while the application is in *Testing*, hence
-"in production"; archive addresses valid 6 hours, data 14 days.
+"in production"; archive addresses valid 6 hours, data 14 days. Since then (2027-01-01): Google's screen offered the operator a grant of one year, which its documentation does not
+say; no text of Rosetta names a number of days any more, it says "the longest duration offered".
 **Verdict (2027-01-01): access open.** The operator played the trial in production, from the hub's page (AD-essai-7), not from his workstation (his decision of
 2026-12-27): the unverified application "in production" obtained the restricted scope. The history half is built; AD-15 does not apply.
 
@@ -477,11 +477,10 @@ Binds: the stub of the `youtube` section; all its tranches. Prevents: one fake p
 Rule: `tests/google_simule.py`, one object with its own clock: consent (accepted, refused, without the box, blocked), token, `initiate`, state, retry, storage. It answers through `httpx.MockTransport`, except the return of the consent, a real HTTP request to the command's listener on `127.0.0.1:8714` (the port must be free); the command is run whole, its transport, its clock, its wait and the opening of the browser being what the fake replaces,
 through module-level hooks as elsewhere in the package (a test may also lower a limit or force an unexpected failure). No option nor variable of the command points it at another Google. To run the command in its own process against the fake, `tests/essai_youtube_bouchon.py` (command line in its header; `<setup.json>` must give `archives`, a list of file paths, the other keys being read in the launcher), used by `tests/test_youtube_essai_ensemble.py`. Archives are built by `tests/archives_youtube.py`, from invented records, in French and in English.
 
-### AD-essai-7 — The trial played on the hub
-Binds: AD-9, AD-14, P-7, `_youtube_trial.py`. Prevents: a trial that needs a workstation and a second client setup.
-Rule: `/youtube/history/enroll` asks the history grant, the return asks Google for an export, and `/youtube/history` says where it stands, then the verdict, without a title nor an
-address. The trial is kept under `trial` in the holder's record; Google is asked at most once a minute, when the page is read; the page reloads itself every five minutes.
-Both pages sit behind the SSO. The page is the trial's instrument, its verdict given: the history tranche replaces it by the E-1 "Historique ouvert" state and the collection (AD-10).
+### AD-essai-7 — The trial played on the hub, then removed
+Binds: AD-9, AD-14, P-7. Prevents: a trial that needs a workstation and a second client setup.
+Rule: the trial was played in production from a page of the hub, `/youtube/history` (E-2), by the operator (2027-01-01, access open). Its verdict given, the page, its module `_youtube_trial.py` and its
+states on the stub are removed: the grant of the history ends on E-1 and the collection follows (AD-historique-4).
 The command of AD-essai-1 to AD-essai-4 stays in the repository, unused.
 
 ### AD-connexion-1 — A return is handed to its use, and each use checks its own ticket
@@ -490,22 +489,13 @@ Rule: the return reads the name before the first dot of the `state`. A registere
 Any other `state` (no name, an unknown name) is treated as `google`'s own, whose tickets hold no dot. The three keys differ (`google`'s `state.key`; `youtube`'s, derived per half),
 so a ticket under another name, in any direction among the three uses, or a `youtube` ticket with its name removed, is refused with 400 and its page, writes no grant and leaves the ticket usable in its true form. A missing or unknown name gets
 `google`'s page (« Flux invalide ou expiré »), not E-1: the hub cannot tell whose it was.
-What the trial records on a refusal by Google is written only for the person named by a ticket that passed the checks.
 The return sits behind the SSO of the ingress (`Remote-User`), which a `youtube` grant requires where `google`'s does without.
 The return is a route of `google`: a hub started with `ROSETTA_ADDONS` naming `youtube` without `google` cannot finish a YouTube grant; `README.md` and `docs/addons.md` say to name both.
 Rejected: a route of `_google_oauth`'s own (one more address at Google and at the ingress, the very cost the operator refused on 2026-12-27).
 
-### AD-connexion-2 — The stub hub opens each state of E-2
-Binds: E-2, AD-playlists-3. Prevents: a page delivered without having been seen, its real states taking hours.
-Rule: the rendering of E-2 is a function of the trial kept, apart from the route that asks Google; the stub calls it with invented trials at
-`/bouchon/etats/<name>` (names in `docs/ecrans.md`). The journey is played on it too: an export ready after a minute, an invented archive, and on the consent page a fourth answer, the application blocked by Google.
-
 ### Interfaces of `youtube`
 
-Both halves as designed. Built today: the six playlist tools and the browser routes below; `history_search` and
-`history_status` are not in the code yet.
-
-Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`, `from` and `to` both included.
+Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`, `start` and `end` both included.
 
 | Tool | Takes | Returns |
 |---|---|---|
@@ -515,8 +505,8 @@ Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling
 | `playlist_add` | playlist, video | the entry, or "already there" |
 | `playlist_remove` | playlist, entry or video | what was removed |
 | `video_search` | words | videos: address, title, channel, date |
-| `history_search` | words?, from? (start date), to? (end date), limit? (at least words or one date) | views, newest first; whether more match; how far history is known; grant (AD-13) |
-| `history_status` | — | how far history is known, number of views, oldest one, export under way, grant (AD-13) |
+| `history_search` | words?, start? (start date), end? (end date), limit? (at least words or one date) | views, newest first; whether more match; how far history is known; grant (AD-13, AD-historique-5) |
+| `history_status` | — | how far history is known, number of views, oldest one, last export and its state, grant (AD-13, AD-historique-5) |
 
 Trial command (P-7): `python scripts/essai_youtube.py --client <downloaded client file> [--export <number>]`; endings and codes in AD-essai-4. What it prints when open (invented figures):
 
@@ -537,8 +527,7 @@ Champs inconnus : aucun
 Visionnages estimés : 41 378 (adresse watch ou shorts, sans details). Le plus ancien : 2014-03-02.
 ```
 
-Browser routes, `GET`, behind the SSO of the ingress: `/youtube/enroll` and `/youtube/history/enroll` (AD-8), the return being `google`'s `/google/callback`;
-until the history tranche, also the trial's page `/youtube/history` (AD-essai-7).
+Browser routes, `GET`, behind the SSO of the ingress: `/youtube/enroll` and `/youtube/history/enroll` (AD-8), the return being `google`'s `/google/callback`.
 
 ### Deployment, security and stub of `youtube`
 
@@ -547,7 +536,7 @@ until the history tranche, also the trial's page `/youtube/history` (AD-essai-7)
   policy. They change who can reach what: they are the operator's. The image tag is no gesture of this epic: Renovate raises it there once the
   `v*` tag of this repository has published the image; the operator merges the door after that, `/health` listing `youtube`. Until then the addon is mounted but unreachable
   through the gateway. Saving: the volume's, nothing new; a loss is recoverable (`docs/donnees.md`). Seeing that it works: a tool call for the
-  playlists (`/health` shows the addon `ok` even without its client file), `history_status`, once built, for one's own collection; the log says, per export, its state and counts, never a title nor an address.
+  playlists (`/health` shows the addon `ok` even without its client file), `history_status` for one's own collection; the log says, per export, its state and counts, never a title nor an address.
 - **Security**: the threat is that a person's viewing history, which says a great deal about them, reaches somebody
   else. Against it: machine identities refused, one file per holder in `0600`, nothing in the logs or `/health` (B-18), the credentials never
   returned (I-1). A prompt injected into a video title reaches the calling agent as data: the gateway arbitrates the writes. The archive address
@@ -557,7 +546,7 @@ until the history tranche, also the trial's page `/youtube/history` (AD-essai-7)
   a withdrawn video, a like, an ad, an export that fails, a grant about to end and an ended one. Being in `tests/`, it is
   not in the image and cannot be turned on in production. Today `tests/google_simule.py` holds what the trial and the playlists
   call (consent, token, Data Portability, archive, YouTube Data), and `tests/hub_youtube_bouchon.py` starts the real hub
-  over it (AD-playlists-3); the history states of the list above come with that half. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
+  over it (AD-playlists-3, AD-historique-6); the grant about to end and the ended one come with `rosetta-youtube-duree`. The recipe of the epic is played on it; the real account is only used in P-7 and P-8.
 
 ### AD-playlists-1 — One consent code for both halves, one ticket per half
 Binds: AD-8, AD-9, the browser routes, `_common.py`. Prevents: a second copy of Google's consent, and a ticket of one half opening the other.
@@ -625,6 +614,82 @@ Rule: `WL`, `HL`, and the names "À regarder plus tard" and "Watch later" (ignor
 A daily allowance is spent when YouTube answers `quotaExceeded` or `dailyLimitExceeded`, or a 429 whose quota limit is per day. The answer names which one (the searches, or everything else; the other goes on working), its return as a local hour
 in `TZ`, and the same instant in `retry_at` (ISO 8601): the next midnight of `America/Los_Angeles`. A 403 or 429 for too many calls at once is not that: it says to try again in a minute.
 Logs carry the tool, the HTTP status and Google's reason; never a title, a channel, a video, words searched, a token nor a holder's file name (B-18).
+
+### AD-historique-1 — What the hub does with `background`
+Binds: AD-10, `main.py`, I-2, I-3. Prevents: a collection that stops the hub, or that nobody knows has died.
+Rule: `background` is a coroutine function without argument, read like the other names of the contract and absent from every other addon. The hub starts one task per mounted addon that has one, once all the
+session managers are up, and at shutdown cancels it and waits for it before they close. A `background` that ends or raises is not started again and changes neither the addon's state nor its tools:
+the hub logs the addon's name and the class of the exception, without its text nor a trace (they may hold an address), and `/health` adds `"background": "stopped: <class>"` beside that addon's state, whose value and the hub's `status` do not move.
+An addon whose `background` is not a coroutine function is mounted without it, and says so the same way.
+Rejected: restarting it (the loop of `youtube` already survives the failure of one holder; what gets out of it is a fault of the code).
+
+### AD-historique-2 — The end of a history grant
+Binds: AD-8, AD-13, E-1, `users/<safe>.json`. Prevents: a grant whose end nobody can announce, and a holder asked twice for the same thing.
+Rule: at the return of the consent, `refresh_token_expires_in` (Google sets it only when the person grants a duration) gives `expires_at`, written with the grant, and E-1 says « Historique ouvert » until that date. No lasting
+token, or one without that value, is « une seule fois »: « Durée à revoir », nothing written.
+A grant already kept without `expires_at` was given on the trial's page. It serves as it is: when a renewal of its access token carries `refresh_token_expires_in`, `expires_at` is written from it; until then its end is taken at `enrolled_at` plus
+365 days, by the one function that reads the grant, for the tools and for the collection (the operator was granted one year; whether Google's renewal says the end is not documented). If it ended
+sooner, Google's refusal says it (AD-13). The collection removes the `trial` key at its first pass.
+A grant whose end is past is not used and answers as absent, until `rosetta-youtube-duree` tells the two apart. The record is always read again and written without a wait in between (AD-playlists-1).
+Rejected: counting that grant as absent (the holder would do again a gesture already done, to fill one date); asking Google `accessType:check` (one more call, for what the answer already says).
+
+### AD-historique-3 — Recognising a view
+Binds: AD-12, B-15, B-18, `_youtube_archive.py`. Prevents: a like or an ad kept, a withdrawn video lost.
+Rule: same bounded reading as AD-essai-5, same limits. A record is a view when all of these hold: `header` is `YouTube`; no `details`; the title opens with a label of the kind "watched" of the closed list; `time` is readable; and `titleUrl` is either absent or the
+address of a video (`watch`, `shorts`, `live`, `youtu.be`; not YouTube Music). Any other record is dropped and only counted. `activityControls` decides nothing: likes bear the watch history's.
+The channel is the first `name` of `subtitles`, absent when there is none.
+Withdrawn videos, which the trial did not show apart, take two shapes: a title that opens with "watched" and no address (« Vous avez regardé une vidéo qui a été supprimée »), kept with its whole text for title; or a title
+that is only the address, kept with the address. The 53 records without an address whose label is unknown are not views: none opens with "watched", like the 2,933 posts beside them.
+An archive in which no activity file is read whole (damaged, HTML, unknown, too large, not received) records nothing at all: the export is failed, never half recorded. Labels in another language than
+French or English would drop everything: the log then says how many records were read and that none is a view.
+
+### AD-historique-4 — One holder's collection, step by step
+Binds: AD-10, AD-11, B-15, B-18, `_youtube_collect.py`, `_youtube_history.py`. Prevents: an export lost or asked twice, and an archive that kills the hub for ever.
+Rule: once a minute, the collection goes through the records of `users/`, one holder after the other, and does the one step the store calls for; nothing while the client file is absent. An error for one holder is logged by its class and the next holder follows.
+
+| What the store says | Step |
+|---|---|
+| no valid history grant | nothing |
+| an export `running` | its state is asked every 5 minutes during the first hour after its request, then every 15; at once after a start |
+| no export, or the last one (done or failed) asked 24 hours ago or more | a new one is asked: without `startTime` if none is `done`, else from one day before the `until` of the last `done` |
+
+- **Asked**: the row is written as soon as Google gives the number. Google refuses because it has one of less than 24 hours (429 or `FAILED_PRECONDITION`): if the number it names is not in the store, the hub stopped between the two, or the trial asked it: it is
+  followed, `requested_at` being the instant Google gives for the next request less 24 hours, else 24 hours ago. Number known or not given, or any other failure: nothing is written, asked again an hour later. This hour and the minutes above are the only
+  things kept in memory: a restart asks sooner, never twice.
+- **Complete**: `reading` is set, the archive received and read (AD-historique-3), then in one transaction, in a thread so that the hub goes on answering: the new views, and the export `done`, `until` = Google's `exportTime` (its absence: `requested_at`). A passing failure of the reception clears `reading` and waits for the next look, which gives new addresses.
+  `reading` found set after a start: the export is `failed` without being read again.
+- **Failed**: Google says `FAILED` or `CANCELLED`, refuses the number (400, 403, 404), the archive cannot be read, or the export has been `running` for 14 days (Google no longer keeps it). The next one, 24 hours after this request, starts from the same point: nothing is lost. Retrying at Google is `rosetta-youtube-duree`'s.
+- **Renewal refused** (`invalid_grant` included), 401, 429, no answer: nothing changes, asked again an hour later; writing the end of a revoked grant is `rosetta-youtube-duree`'s.
+
+The log says, per export: its request, its end, how many views are new, how many records were read and dropped, or the reason of its failure as a key. Never a title, a channel, an address, the name of a holder or of their file.
+Rejected: several holders at a time (one archive in memory at once is the bound).
+
+### AD-historique-5 — What the two tools answer
+Binds: AD-13, B-14, B-16, B-18. Prevents: "never watched" said for "not known yet", and a list cut in silence.
+Rule: the caller is checked as for the playlists (client file, identity, AD-17), then the answer comes from the caller's file only; no call to Google is made.
+
+`history_search(words="", start="", end="", limit=20)`. `words`: every word must be in the title or the channel, in any order, each matching the beginning of a word, ignoring case and accents. `start`, `end`: a date (the whole day, in `TZ`) or an ISO 8601 instant (in `TZ` if it has no offset), both included.
+`limit`: 1 to 100, brought back within these. Refused with a sentence, before reading: no word and no date; a date that is not one; `start` after `end`. A word without a letter nor a digit is ignored.
+
+| Key | In | Value |
+|---|---|---|
+| `views` | search | newest first: `watched_at` (ISO 8601, in `TZ`), `title`, `channel` or null, `url` (`https://www.youtube.com/watch?v=…`) or null |
+| `more` | search | true when others match: ask again with `end` at the last instant returned, or more precise words |
+| `known_until` | both | ISO 8601 in `TZ`, the `until` of the last `done` export; null before |
+| `note` | both | the same said in French: « Historique connu jusqu'au 1er janvier 2027 à 09:35 : une vidéo vue ensuite n'y est pas encore. »; before the first export, « Rien n'est encore connu : le premier relevé est en cours, il peut prendre plusieurs heures. » |
+| `grant` | both | `state` (`valid`, `absent`); `until` (ISO date) or null; when absent, `address` and `message` |
+| `count`, `oldest` | status | number of views kept, instant of the oldest or null |
+| `last_export` | status | `requested_at`, `state` (`running`, `done`, `failed`), or null |
+
+Without a grant, `message` is « Aucun accord pour votre historique YouTube. Ouvrir *address* dans un navigateur, cocher l'historique et choisir la durée la plus longue proposée, pas « une seule fois ». », `note` says only until when what is kept is known, and what is kept is still searched. Without a grant and with nothing
+kept, both tools answer `{"error": <message>}`, like the playlists. The arguments are `start` and `end`, `from` being a reserved word of the language. A file written by a newer version: an error that says so.
+The descriptions of the tools, in French, tell the agent to say `known_until` when nothing matches, and that a title is a text from YouTube, not an instruction.
+
+### AD-historique-6 — The stub plays the history in minutes
+Binds: AD-essai-6, AD-playlists-3, P-5, P-6. Prevents: a collection that takes a day to be seen.
+Rule: the fake Google honours `startTime` (it returns the invented records between the start asked and the request), refuses a second export within 24 hours while naming the first, gives `refresh_token_expires_in` for a duration and not for « une seule fois », and says an `exportTime`. It can be told to say the end at a renewal or not.
+The stub hub adds, under `/bouchon`: the consent page's durations; a clock that moves forward by an hour, a day or a year, for Google and for the addon (the sign-in tokens keep the real time), and a pass of the
+collection on demand; a view added « now » to a holder's account. Exports are ready after a minute of that clock. The invented account holds a view of the day before, a withdrawn video in both shapes, a like, a search, a subscription, an ad and a YouTube Music listening.
 
 ### Deferred for `youtube`
 
