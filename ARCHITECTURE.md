@@ -487,7 +487,7 @@ The command of AD-essai-1 to AD-essai-4 stays in the repository, unused.
 ### AD-connexion-1 — A return is handed to its use, and each use checks its own ticket
 Binds: AD-8, AD-9, `_google_oauth.py`, `google.py`, `youtube.py`. Prevents: a shared return address through which one use writes, or burns, the grant of another.
 Rule: the return reads the name before the first dot of the `state`. A registered name gets the whole request and its ticket, and does every check of AD-playlists-1 itself; nothing was read nor written before.
-Any other `state` (no name, an unknown name) is treated as `google`'s own, whose tickets hold no dot. The three keys differ (`google`'s `state.key`; `youtube`'s, derived per half),
+Any other `state` (no name, an unknown name) is treated as `google`'s own, whose tickets hold no dot: `google` refuses a `state` that holds one before checking it (an empty name would otherwise be skipped by the decoding). The three keys differ (`google`'s `state.key`; `youtube`'s, derived per half),
 so a ticket under another name, in any direction among the three uses, or a `youtube` ticket with its name removed, is refused with 400 and its page, writes no grant and leaves the ticket usable in its true form. A missing or unknown name gets
 `google`'s page (« Flux invalide ou expiré »), not E-1: the hub cannot tell whose it was.
 What the trial records on a refusal by Google is written only for the person named by a ticket that passed the checks.

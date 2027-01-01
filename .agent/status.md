@@ -1,12 +1,18 @@
 # État — rosetta-mcp
 
-## Dernière feature assemblée : `rosetta-youtube-playlists` (epic `rosetta-youtube`)
-- Addon `youtube` (identité `user`) : accord des playlists au navigateur (`/youtube/enroll`, page E-1 et ses états), six outils sur l'API YouTube Data ; décisions dans ARCHITECTURE.md › AD-playlists-1 à 6, référence dans `docs/addons.md`. Prouvé contre `tests/google_simule.py` et le hub `tests/hub_youtube_bouchon.py` seulement, jamais contre Google.
-- Reste : poser `client_secret.json` sur le volume et activer YouTube Data API v3 (README) ; les routes du navigateur derrière le SSO et l'ouverture dans la passerelle (fiche `rosetta-youtube-mise-en-service` du magasin de la chaîne) ; la moitié historique (`rosetta-youtube-historique`), qui appellera les états « Historique ouvert » et « Durée à revoir » d'E-1.
+## Dernière feature assemblée : `rosetta-youtube-connexion` (epic `rosetta-youtube`)
+- Un seul client Google, celui de l'addon `google`, et une seule adresse de retour `/google/callback`, prêtés à `youtube` (`_google_oauth.py` ; AD-9, AD-connexion-1). `/youtube/callback` n'existe plus, `youtube` ne lit plus de fichier client à lui.
+- L'essai de l'historique se joue sur le hub, depuis `/youtube/history` (`_youtube_trial.py`, page E-2, AD-essai-7). Verdict du 2027-01-01 en production : accès ouvert (ARCHITECTURE.md, « Verdict »).
+- `google` et `youtube` se nomment ensemble dans `ROSETTA_ADDONS` ; le retour `/google/callback` va derrière le SSO, sinon un accord YouTube finit en 403.
+- Prouvé contre `tests/google_simule.py` et le hub `tests/hub_youtube_bouchon.py`.
+
+## Avant : `rosetta-youtube-playlists`
+- Addon `youtube` (identité `user`) : accord des playlists au navigateur (`/youtube/enroll`, page E-1 et ses états), six outils sur l'API YouTube Data ; AD-playlists-1 à 6, référence dans `docs/addons.md`.
+- Reste : activer YouTube Data API v3 (README) ; les routes du navigateur derrière le SSO et l'ouverture dans la passerelle (fiche `rosetta-youtube-mise-en-service` du magasin de la chaîne) ; la collecte et la recherche de l'historique (`rosetta-youtube-historique`), qui retire la page d'essai et appelle l'état « Historique ouvert » d'E-1.
 
 ## Avant : `rosetta-youtube-essai`
 - Commande d'essai `scripts/essai_youtube.py` (hors image) : Google ouvre-t-il l'export de l'historique YouTube ? Trois fins, mode d'emploi et console Google dans README (« YouTube: the history trial »), décisions dans ARCHITECTURE.md › AD-essai-1 à 6. Prouvée contre `tests/google_simule.py` seulement, jamais contre Google.
-- Reste : le passage réel avec le compte de l'opérateur (P-7), dont le dernier bloc se colle dans la discussion de l'epic `rosetta-youtube` (magasin de la chaîne) ; le verdict s'écrit ensuite dans ARCHITECTURE.md (AD-11, AD-12, AD-14), avant de concevoir l'historique.
+- La commande reste dans le dépôt, inutilisée ; le passage réel (P-7) a été joué sur le hub (ci-dessus).
 
 ## Avant : `rosetta-dependances`
 - Dépendances de production figées dans `requirements.lock` (`uv pip compile … --universal --generate-hashes`, l'image installe `--require-hashes` puis `--no-deps .`) ; `yt-dlp` figé comme le reste (R-3, option B, `accepted`) ; comment monter : README (Development). Addons portés sur mcp 2.x (`MCPServer`, options de transport données par `main._build_mounts`) ; `tests/surface.json` inchangé.
