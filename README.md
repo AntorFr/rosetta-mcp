@@ -234,7 +234,8 @@ variables read by the code against `tests/surface.json`; after an intended chang
 
 To try the `youtube` addon without Google or any secret, start its stub hub (the real hub with token checks, a fake Google
 behind the addon; `tests/`, so not in the image), then open `http://127.0.0.1:8300/bouchon`, which lists the states of the
-result page, the two invented holders, their tokens and the switches of the fake:
+result page and of the trial's page, the two invented holders, their tokens and the switches of the fake. The history trial
+plays whole from `/youtube/history` there (an invented export, ready after a minute):
 
 ```bash
 .venv/bin/python tests/hub_youtube_bouchon.py 8300
@@ -271,8 +272,8 @@ is the one the tool returns. These are not protected by the hub's token, and the
 
 ## YouTube: the history trial
 
-Before anything is built on the YouTube history, a trial asks Google whether it opens the export of that history to your own
-account. The `youtube` addon does not read the history yet.
+A trial asks Google whether it opens the export of your YouTube history to your own account; it was played on 2027-01-01 and
+the access is open (`ARCHITECTURE.md`, AD-14). The `youtube` addon does not read the history yet.
 
 ### In the Google console, once
 
@@ -304,8 +305,7 @@ python scripts/essai_youtube.py --client ~/path/to/client_secret.json
 ```
 
 If it is cut, run the command it printed (`--export <number>` follows the same export; one export per 24 hours). It ends on
-`ACCÈS OUVERT` (exit 0), `ACCÈS REFUSÉ` (1) or `SANS VERDICT` (2). Copy its last block as it is into the discussion of the
-`rosetta-youtube` epic, in the store of the development chain (not in this repository): the history half waits for it.
+`ACCÈS OUVERT` (exit 0), `ACCÈS REFUSÉ` (1) or `SANS VERDICT` (2).
 
 ## Deployment
 

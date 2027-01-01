@@ -51,7 +51,7 @@ Both links lead to `<ROSETTA_EXTERNAL_URL>/youtube/history/enroll`. How each sta
 - `essai-aucun`: no trial is kept for the person signed in. Shown even without the client file: its link then leads to E-1 « Configuration absente ».
 - `essai-cours`: Google took the request, or already holds an export of less than 24 hours, which is followed; still shown while Google does not answer, or without the client file.
 - `essai-ouvert`: the export is complete, even if its archive cannot be read.
-- `essai-refuse`: on the consent's return, Google's `error` is `invalid_scope`, `unauthorized_client`, `admin_policy_enforced` or `org_internal`; or, at the request or while following, one of these codes; or `PERMISSION_DENIED` at the request, for none of the causes below.
+- `essai-refuse`: on the consent's return, Google's `error` is `invalid_scope`, `unauthorized_client`, `admin_policy_enforced` or `org_internal`; or, at the request or while following, one of these codes; or `PERMISSION_DENIED` at the request, for none of the causes below. A refusal met while the hub exchanges the consent's code is not one of them: it shows E-1 « Google fails » and no trial is written.
 - `essai-sans-verdict`: any other failure at the request or while following.
 
 | Cause of « Sans verdict » | Sentence |
