@@ -299,8 +299,8 @@ Target repositories, in merge order:
 ```
 agent ──JWT──► gateway ──► hub /youtube/ ──► youtube addon ──► YouTube Data API   (playlists, search)
                                                │      └──────► history/<holder>.db (read)
-browser ─SSO─► /youtube/…enroll, /youtube/history, ┤
-               /google/callback           │
+browser ─SSO─► /youtube/…enroll and /history,  │
+               /google/callback ───────────────┤
                                                └─ users/<holder>.json (two grants)
 hub lifespan ─► daily collection ──► Data Portability API ──► signed archive ──► history/<holder>.db (write)
 ```

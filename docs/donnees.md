@@ -101,7 +101,7 @@ The four stores (google, withings, quotas, github) are read and written as befor
 The playlists half is built: `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
 `state.key` and `state_nonces.json`. The `history` grant is written there too, without its `expires_at` yet, by the trial
 (AD-essai-7); `history/<safe>.db`, the views and exports, is not built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the export's
-`job` (the export's number), `requested_at`, `retries`, then `looked_at` and `reading` while it runs, and `verdict`, `lines` (the summary or Google's words) and `ended_at` once it ends: never a token, title nor address (AD-essai-7).
+while an export runs, `job` (its number), `requested_at` (`null` for an export asked before the trial), `retries`, then `looked_at` and `reading`; once ended, `verdict`, `lines` (the hub's sentences, Google's words, the summary) and `ended_at`, with `job`, `requested_at` and `retries` only if an export had been followed: never a token, title nor address (AD-essai-7).
 
 ### Concepts
 
