@@ -14,6 +14,12 @@ Addon contract (a module inside the addons package):
     routes registered at /<name><suffix> (e.g. OAuth enrolment pages), and
     `open_paths: list[suffix]` - those of them exempt from the hub JWT check
     (they are browser-facing; the ingress forwardAuth guards them instead);
+  - optional `background` - a coroutine function without argument, for work the
+    addon does with no call: the hub runs it once every addon has started, and
+    cancels it and waits for it at shutdown. It is never restarted: one that
+    raises or ends leaves the addon and its tools as they were, and /health
+    says so (`stopped: <class>` or `stopped`). Anything but a coroutine
+    function is reported `invalid` and the addon is mounted without it;
   - module names starting with `_` are ignored (shared helpers live there).
 
 Isolation is the design rule: an addon that fails to import (or to start) is
@@ -22,8 +28,10 @@ reported on /health and skipped - the hub and the other addons stay up.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import importlib
+import inspect
 import logging
 import os
 import pkgutil
@@ -43,6 +51,8 @@ from .auth import MAX_REQUEST_BODY, AuthConfig, BearerJWTMiddleware, protected_r
 
 logger = logging.getLogger("rosetta")
 
+_NO_BACKGROUND = object()
+
 
 @dataclass
 class Addon:
@@ -53,6 +63,8 @@ class Addon:
     identity: str = "machine"  # "user" = machine tokens refused
     extra_routes: list = field(default_factory=list)
     open_paths: list = field(default_factory=list)
+    background: object = _NO_BACKGROUND  # whatever the module declares, checked at start
+    background_status: str | None = None  # set only when it is not running as declared
 
     @property
     def mounted(self) -> bool:
@@ -94,6 +106,8 @@ def discover_addons(package=None, enabled: set[str] | None = None) -> list[Addon
             identity=getattr(module, "identity", "machine"),
             extra_routes=list(getattr(module, "extra_routes", [])),
             open_paths=list(getattr(module, "open_paths", [])),
+            # A declared `None` is not a coroutine function either: only absence is silent.
+            background=getattr(module, "background", _NO_BACKGROUND),
         ))
     return found
 
@@ -132,6 +146,46 @@ def _with_addon_prefixes(auth_config: AuthConfig, addons) -> AuthConfig:
     )
 
 
+async def _run_background(addon: Addon) -> None:
+    """One addon's `background`: nothing it raises reaches the hub.
+
+    Only the class of an exception is kept, in the log as on /health: its text
+    and trace may hold an address.
+    """
+    try:
+        await addon.background()
+    except BaseException as exc:  # a SystemExit left in a task would stop the event loop
+        # Our own cancellation at shutdown is not a failure. A CancelledError the
+        # addon raises by itself is one.
+        if isinstance(exc, asyncio.CancelledError) and asyncio.current_task().cancelling():
+            raise
+        addon.background_status = f"stopped: {type(exc).__name__}"
+        logger.error("addon %s background stopped: %s", addon.name, type(exc).__name__)
+    else:
+        addon.background_status = "stopped"
+        logger.warning("addon %s background ended", addon.name)
+
+
+def _start_backgrounds(addons) -> list[asyncio.Task]:
+    tasks = []
+    for addon in addons:
+        if not addon.mounted or addon.background is _NO_BACKGROUND:
+            continue
+        if not inspect.iscoroutinefunction(addon.background):
+            addon.background_status = "invalid"
+            logger.error("addon %s background is not a coroutine function: not started", addon.name)
+            continue
+        tasks.append(asyncio.create_task(_run_background(addon), name=f"background:{addon.name}"))
+    return tasks
+
+
+async def _stop_backgrounds(tasks: list[asyncio.Task]) -> None:
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.wait(tasks)
+
+
 def create_app(addons_package=None) -> Starlette:
     auth_config = AuthConfig.from_env()
     enabled_env = os.environ.get("ROSETTA_ADDONS", "").strip()
@@ -154,13 +208,20 @@ def create_app(addons_package=None) -> Starlette:
                 except Exception as exc:
                     logger.exception("addon %s failed to start", addon.name)
                     addon.state, addon.detail = "error", f"start failed: {type(exc).__name__}"
+            # Pushed last, so run first on the way out: the backgrounds are gone
+            # before any session manager closes.
+            stack.push_async_callback(_stop_backgrounds, _start_backgrounds(addons))
             yield
 
     def addon_report() -> dict:
-        return {
-            a.name: ({"state": a.state, "detail": a.detail} if a.detail else {"state": a.state})
-            for a in addons
-        }
+        report = {}
+        for a in addons:
+            entry = report[a.name] = {"state": a.state}
+            if a.detail:
+                entry["detail"] = a.detail
+            if a.background_status:
+                entry["background"] = a.background_status
+        return report
 
     async def health(request: Request) -> JSONResponse:
         # Unauthenticated: k8s probes + humans checking partial degradation.
