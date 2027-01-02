@@ -6,6 +6,7 @@ simulé ; le hub, ses jetons, ses routes et son magasin sont les vrais. Les atte
 # ruff: noqa: F811 - les fixtures viennent de `test_youtube` et `test_youtube_playlists_ensemble`
 from __future__ import annotations
 
+import asyncio
 import html
 import json
 import re
@@ -16,8 +17,12 @@ import archives_youtube
 import httpx
 import pytest
 from google_simule import api_error
+from starlette.testclient import TestClient
 from test_youtube import HOTE, cle, maison  # noqa: F401
 from test_youtube_playlists_ensemble import carte, lance  # noqa: F401
+
+from rosetta.addons import _google_oauth, google
+from rosetta.main import create_app
 
 RETOUR = "/google/callback"
 DEPART_ESSAI = f"{HOTE}/youtube/history/enroll"
@@ -307,3 +312,45 @@ def test_un_retour_d_historique_qui_ne_peut_aboutir_n_ecrit_aucun_essai(maison, 
     assert (page.status_code, carte(page.text)) == (code, attendu), page.text
     assert list(maison.dossier.glob("users/*.json")) == []
     assert maison.google.requests == []
+
+
+# ---------- AD-9 : `google` emprunte la connexion au même endroit que les autres ----------
+
+def test_google_suit_le_fichier_client_et_le_retour_de_la_connexion_commune(monkeypatch, tmp_path):
+    """On déplace le retour et on change le client du côté de `_google_oauth` : l'addon `google` suit,
+    au départ de l'accord, à l'échange du code et au rafraîchissement. Les anciennes valeurs restent
+    posées sur le disque et dans l'environnement : un `google` qui les relit de son côté les enverrait."""
+    (tmp_path / "client_secret.json").write_text(
+        json.dumps({"web": {"client_id": "client-du-disque", "client_secret": "secret-du-disque"}}))
+    for name, value in {"ROSETTA_AUTH": "oidc", "ROSETTA_ISSUER": "https://sso.exemple.test",
+                        "ROSETTA_EXTERNAL_URL": HOTE, "ROSETTA_GOOGLE_DATA": str(tmp_path)}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("ROSETTA_ADDONS", raising=False)
+    monkeypatch.setattr(_google_oauth, "CALLBACK", "/google/retour-deplace")
+    monkeypatch.setattr(_google_oauth, "oauth_client",
+                        lambda: {"client_id": "client-commun", "client_secret": "secret-commun"})
+    echanges = []
+
+    def faux_google(requete):
+        echanges.append({k: v[0] for k, v in parse_qs(requete.content.decode()).items()})
+        return httpx.Response(200, json={"access_token": "at", "refresh_token": "rt", "expires_in": 3600})
+
+    camille = {"Remote-User": "camille"}
+    with TestClient(create_app()) as client:
+        # Après `create_app`, qui recharge les addons : posé avant, le faux Google serait effacé.
+        monkeypatch.setattr(google, "_transport", httpx.MockTransport(faux_google))
+        monkeypatch.setattr(google, "_token_cache", {})
+        depart = client.get("/google/enroll", headers=camille, follow_redirects=False)
+        assert depart.status_code == 302, depart.text
+        demande = {k: v[0] for k, v in parse_qs(urlsplit(depart.headers["location"]).query).items()}
+        retour = client.get("/google/callback", params={"code": "abc", "state": demande["state"]}, headers=camille)
+        assert retour.status_code == 200, retour.text
+    assert asyncio.run(google._access_token("camille")) == "at"
+
+    deplace = f"{HOTE}/google/retour-deplace"
+    assert (demande["client_id"], demande["redirect_uri"]) == ("client-commun", deplace)
+    code, rafraichi = echanges
+    assert (code["grant_type"], code["client_id"], code["client_secret"], code["redirect_uri"]) == (
+        "authorization_code", "client-commun", "secret-commun", deplace)
+    assert (rafraichi["grant_type"], rafraichi["client_id"], rafraichi["client_secret"]) == (
+        "refresh_token", "client-commun", "secret-commun")
