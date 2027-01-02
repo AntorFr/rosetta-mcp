@@ -91,6 +91,7 @@ No `state.key` file: the `state` of the GitHub OAuth flow is signed with a key d
 
 `google` and `withings`: `base64url(expiry.nonce.base64url(sub).sig)`, SHA-256 hexdigest over `expiry.nonce.base64url(sub)`, valid 600 s, key in `state.key`; the identifier is encoded so any identifier (dots included) comes back unchanged. The ticket serves once: the callback records its `nonce` in `state_nonces.json` (above) after a good check, and a second presentation gets the same 400 page as an expired one. Tickets of the old format (`expiry.sub.sig`) are refused.
 `github`: `base64url(sub|timestamp|sig)`, digest truncated to 32 hex characters, valid 600 s.
+`youtube`: the `google` format, sent as `<use>.<ticket>` (`youtube-playlists`, `youtube-history`) to `/google/callback`, its key derived from its own `state.key` and the half (AD-connexion-1).
 Neither ticket is persisted (only the used nonces of google, withings and youtube are); changing either format invalidates the states in flight.
 
 The four stores (google, withings, quotas, github) are read and written as before `rosetta-dependances`; `state_nonces.json` is the only new file, in google and withings.
@@ -98,9 +99,9 @@ The four stores (google, withings, quotas, github) are read and written as befor
 ## YouTube — `ROSETTA_YOUTUBE_DATA` (`/data/youtube`)
 
 The playlists half is built: `users/<safe>.json` with its `playlists` grant, `identity_bridge.json`,
-`state.key` and `state_nonces.json`. The history half (the `history` grant, `history/<safe>.db`, the views and exports) is not
-built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the export's
-number, its dates, then its verdict and summary, never a token, title nor address (AD-essai-7).
+`state.key` and `state_nonces.json`. The `history` grant is written there too, without its `expires_at` yet, by the trial
+(AD-essai-7); `history/<safe>.db`, the views and exports, is not built yet. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on the hub keeps, under `trial` in `users/<safe>.json`, the following:
+while an export runs, `job` (its number), `requested_at` (`null` for an export asked before the trial), `retries`, then `looked_at` and `reading`; once ended, `verdict`, `lines` (the hub's sentences, Google's words, the summary) and `ended_at`, with `job`, `requested_at` and `retries` only if an export had been followed: never a token, a title, nor a video or archive address (those of `youtube.com`, `youtu.be` and `storage.googleapis.com` are masked in Google's words; AD-essai-7).
 
 ### Concepts
 

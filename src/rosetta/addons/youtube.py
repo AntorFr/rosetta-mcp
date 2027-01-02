@@ -1,9 +1,10 @@
 """`youtube` addon - the caller's own YouTube playlists, user-data class (AD-8).
 
-The holder grants access once in a browser (`/youtube/enroll` -> Google's consent ->
-`/youtube/callback`, behind the ingress SSO); the refresh token stays server-side, one
-file per holder under ROSETTA_YOUTUBE_DATA. The OAuth client is the addon's own
-`client_secret.json` there (AD-9): without it every tool answers "non provisionné".
+The connection to Google is the `google` addon's (`_google_oauth`): its client file and its
+return address. The holder grants access once per use in a browser, behind the ingress SSO:
+`/youtube/enroll` for the playlists, `/youtube/history/enroll` for the history, whose trial is
+followed on `/youtube/history`. The refresh tokens stay server-side, one file per holder under
+ROSETTA_YOUTUBE_DATA. Without the client file every tool answers "non provisionné".
 Nothing read from the YouTube Data API is stored, and the logs carry the tool, the HTTP
 status and Google's reason: never a title, a token nor a holder's file name (B-18).
 
@@ -21,6 +22,7 @@ import os
 import re
 import unicodedata
 import weakref
+from collections.abc import Callable
 from datetime import datetime, time, timedelta
 from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
@@ -29,12 +31,13 @@ from zoneinfo import ZoneInfo
 import httpx
 from starlette.responses import HTMLResponse, RedirectResponse
 
+from . import _google_oauth
 from . import _youtube_export as export
+from . import _youtube_trial as history_trial
 from ._common import (
     bridged_subject,
     dig,
     enrol_page,
-    google_client,
     http_client,
     new_server,
     read_user,
@@ -88,8 +91,7 @@ def _record(sub: str) -> dict:
 
 
 def _oauth_client() -> dict | str:
-    """client_id/client_secret of the addon's own client file, or why not."""
-    return google_client(os.path.join(_data_dir(), "client_secret.json"))
+    return _google_oauth.oauth_client()
 
 
 def _enrol_address(suffix: str = "/youtube/enroll") -> str:
@@ -666,7 +668,7 @@ E1_STATES = {
         "🚪", "Accès refusé", "Ce retour n'appartient pas à la personne connectée.", 403),
     "absente": _State(
         "🧩", "Configuration absente",
-        "Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire.", 500),
+        "Le client Google de la maison n'est pas installé : c'est à l'administrateur de le faire.", 500),
     "sans-sso": _State(
         "🚪", "Accès refusé", "Cette page passe par le SSO de la maison — pas par la porte de service.", 403),
 }
@@ -704,67 +706,204 @@ def _shown_code(code: object, otherwise: str) -> str:
 # Enrolment (browser flow, guarded by the ingress forwardAuth)
 # --------------------------------------------------------------------------
 
-_sign_state, _verify_state, _consume_state = state_codec(_data_dir, "playlists")
+class _Half(NamedTuple):
+    """One grant of the holder: its name in the record, its scope, its tickets."""
+    name: str
+    scope: str
+    sign: Callable[[str], str]
+    verify: Callable[[str], str | None]
+    consume: Callable[[str], bool]
 
 
-async def enroll(request):
+_PLAYLISTS = _Half("playlists", SCOPE_PLAYLISTS, *state_codec(_data_dir, "playlists"))
+_HISTORY = _Half("history", export.SCOPE, *state_codec(_data_dir, "history"))
+
+
+def _use(half: _Half) -> str:
+    return f"youtube-{half.name}"
+
+
+def _begin(request, half: _Half):
     sub = remote_user(request)
     if not sub:
-        return result_page("sans-sso")
+        return result_page("sans-sso", half=half.name)
     client = _oauth_client()
     if isinstance(client, str):
-        return result_page("absente")
+        return result_page("absente", half=half.name)
     return RedirectResponse(export.consent_url(
-        client["client_id"], _enrol_address("/youtube/callback"), _sign_state(sub), scope=SCOPE_PLAYLISTS,
+        client["client_id"], _google_oauth.callback_address(),
+        _google_oauth.state_for(_use(half), half.sign(sub)), scope=half.scope,
     ), status_code=302)
 
 
-async def callback(request):
+async def _finish(request, ticket: str, half: _Half) -> HTMLResponse | tuple[str, export.Grant]:
+    """The holder and the grant, written in the record; or the page that says why not."""
+    def page(name: str, code: str = "") -> HTMLResponse:
+        return result_page(name, half=half.name, code=code)
+
     # The order of the checks is AD-playlists-1's; only a complete grant is written.
     if not remote_user(request):
-        return result_page("sans-sso")
-    state = request.query_params.get("state", "")
-    sub = _verify_state(state)
+        return page("sans-sso")
+    sub = half.verify(ticket)
     if not sub:
-        return result_page("expire")
+        return page("expire")
     if retour_d_un_autre(request, sub):
-        return result_page("autre")
-    if not _consume_state(state):
-        return result_page("expire")
+        return page("autre")
+    if not half.consume(ticket):
+        return page("expire")
     client = _oauth_client()
     if isinstance(client, str):
-        return result_page("absente")
+        return page("absente")
     refused = request.query_params.get("error")
     if refused == "access_denied":
-        return result_page("refus")
+        return page("refus")
     code = request.query_params.get("code")
     if refused or not code:
-        return result_page("erreur", code=_shown_code(refused, "inconnu"))
+        return page("erreur", _shown_code(refused, "inconnu"))
     try:
-        grant = await export.exchange_code(
-            client, code, None, _enrol_address("/youtube/callback"), scope=SCOPE_PLAYLISTS)
+        grant = await export.exchange_code(client, code, None, _google_oauth.callback_address(), scope=half.scope)
     except export.Unreachable as error:
         logger.warning("youtube enrolment: HTTP %s", error.status)
-        return result_page("erreur", code="injoignable" if error.status is None else f"HTTP {error.status}")
+        return page("erreur", "injoignable" if error.status is None else f"HTTP {error.status}")
     except export.GoogleError as error:
         logger.warning("youtube enrolment: HTTP %s", error.status)
-        return result_page("erreur", code=_shown_code(error.code, f"HTTP {error.status}"))
-    if SCOPE_PLAYLISTS not in grant.scopes:
-        return result_page("refus")
+        return page("erreur", _shown_code(error.code, f"HTTP {error.status}"))
+    if half.scope not in grant.scopes:
+        return page("refus")
     if not grant.refresh_token:
-        return result_page("erreur", code="sans_jeton")
+        return page("duree") if half is _HISTORY else page("erreur", "sans_jeton")
     # Read again now and write without a wait in between: the other half's grant is kept.
     record = _record(sub)
     grants = record.get("grants")
-    record = {**record, "sub": sub, "grants": {**(grants if isinstance(grants, dict) else {}), "playlists": {
+    record = {**record, "sub": sub, "grants": {**(grants if isinstance(grants, dict) else {}), half.name: {
         "refresh_token": grant.refresh_token,
         "scopes": sorted(grant.scopes),
         "enrolled_at": int(export._now()),
     }}}
     write_user(_user_file(sub), record)
-    _token_cache.pop(sub, None)
+    return sub, grant
+
+
+async def enroll(request):
+    return _begin(request, _PLAYLISTS)
+
+
+async def _finish_playlists(request, ticket: str):
+    done = await _finish(request, ticket, _PLAYLISTS)
+    if isinstance(done, HTMLResponse):
+        return done
+    _token_cache.pop(done[0], None)
     return result_page("playlists")
 
 
-extra_routes = [("/enroll", enroll, ["GET"]), ("/callback", callback, ["GET"])]
-open_paths = ["/enroll", "/callback"]
+# --------------------------------------------------------------------------
+# The history: its grant, and the trial that says whether Google opens it
+# --------------------------------------------------------------------------
+
+_TRIAL_PAGE = "/youtube/history"
+_trial_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+
+
+def _trial_lock(sub: str) -> asyncio.Lock:
+    """One question to Google at a time per holder: a reload never asks a second export."""
+    lock = _trial_locks.get(sub)
+    if lock is None:
+        lock = _trial_locks[sub] = asyncio.Lock()
+    return lock
+
+
+def _keep_trial(sub: str, trial: dict) -> None:
+    # Read again now and write without a wait in between: a grant given meanwhile is kept.
+    write_user(_user_file(sub), {**_record(sub), "sub": sub, "trial": trial})
+
+
+async def history_enroll(request):
+    return _begin(request, _HISTORY)
+
+
+async def _finish_history(request, ticket: str):
+    refused = request.query_params.get("error")
+    # Read before the checks: the ticket may run out before the verdict is written.
+    asker = _HISTORY.verify(ticket)
+    done = await _finish(request, ticket, _HISTORY)
+    if isinstance(done, HTMLResponse):
+        if refused in history_trial.REFUSALS and done.status_code == E1_STATES["erreur"].status:
+            # The ticket was good and Google itself refuses this application: that is the verdict.
+            # This status means every check of the ticket passed, so `asker` is the person it names.
+            async with _trial_lock(asker):
+                _keep_trial(asker, history_trial.ended(
+                    history_trial.REFUSED, f"Mots de Google : {_shown_code(refused, 'inconnu')}"))
+            return RedirectResponse(_enrol_address(_TRIAL_PAGE), status_code=302)
+        return done
+    sub, grant = done
+    lock = _trial_lock(sub)
+    async with lock:
+        if not history_trial.running(_record(sub).get("trial")):
+            _keep_trial(sub, await history_trial.start(grant))
+    return RedirectResponse(_enrol_address(_TRIAL_PAGE), status_code=302)
+
+
+async def _looked(sub: str) -> dict | None:
+    """The holder's trial, after a question to Google when it runs and the last one is old enough."""
+    lock = _trial_lock(sub)
+    async with lock:
+        record = _record(sub)
+        trial = record.get("trial")
+        if not history_trial.running(trial):
+            return trial if isinstance(trial, dict) else None
+        if export._now() - (trial.get("looked_at") or 0) < history_trial.LOOK_EVERY:
+            return trial
+        client = _oauth_client()
+        refresh = dig(record, "grants", "history", "refresh_token")
+        if isinstance(client, str) or not refresh:
+            return trial
+        trial = await history_trial.look(export.Grant(client, "", refresh, 0.0, frozenset()), trial,
+                                         lambda reading: _keep_trial(sub, reading))
+        _keep_trial(sub, trial)
+        return trial
+
+
+def _trial_link(label: str) -> str:
+    return f' <br><a href="{html.escape(_enrol_address(_START["history"]))}" style="color:inherit">{label}</a>'
+
+
+async def history_page(request):
+    sub = remote_user(request)
+    if not sub:
+        return result_page("sans-sso", half="history")
+    return trial_page(await _looked(sub))
+
+
+def trial_page(trial: dict | None) -> HTMLResponse:
+    """E-2 for the trial kept: nothing is asked of Google here (AD-connexion-2)."""
+    if not trial:
+        return enrol_page("YouTube", "🗓️", "Essai de l'historique",
+                          "Un essai dira si Google accepte d'ouvrir votre historique YouTube à Rosetta. "
+                          "Sur la page de Google, cocher l'historique et choisir une durée, pas « une seule fois »."
+                          + _trial_link("Commencer l'essai"))
+    if history_trial.running(trial):
+        asked = trial.get("requested_at")
+        since = f" depuis {datetime.fromtimestamp(asked, _zone()):%H:%M}" if asked else ""
+        page = enrol_page("YouTube", "⏳", "Export en préparation",
+                          f"Google prépare l'export{since}. Cela peut prendre plusieurs heures. "
+                          "Cette page peut être fermée et rouverte plus tard, elle se relit toute seule toutes les cinq minutes.")
+        page.headers["Refresh"] = "300"
+        return page
+    glyph, title = {
+        history_trial.OPEN: ("✅", "Accès ouvert"),
+        history_trial.REFUSED: ("🛑", "Accès refusé par Google"),
+    }.get(trial.get("verdict"), ("❔", "Sans verdict"))
+    lines = "<br>".join(html.escape(str(line)) for line in trial.get("lines") or [])
+    again = "" if trial.get("verdict") == history_trial.OPEN else _trial_link("Recommencer l'essai")
+    return enrol_page("YouTube", glyph, title, f'<span style="overflow-wrap:anywhere">{lines}</span>{again}')
+
+
+_google_oauth.register(_use(_PLAYLISTS), _finish_playlists)
+_google_oauth.register(_use(_HISTORY), _finish_history)
+
+extra_routes = [
+    ("/enroll", enroll, ["GET"]),
+    ("/history", history_page, ["GET"]),
+    ("/history/enroll", history_enroll, ["GET"]),
+]
+open_paths = ["/enroll", "/history"]

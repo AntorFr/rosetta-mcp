@@ -80,7 +80,7 @@ class Maison:
         return reponse.headers["location"]
 
     def accorder(self, nom: str = "camille"):
-        return self.navigateur("/youtube/callback", nom, **self.google.authorize(self.depart(nom), nom))
+        return self.navigateur("/google/callback", nom, **self.google.authorize(self.depart(nom), nom))
 
     def ticket(self, nom: str = "camille") -> str:
         return parse_qs(urlsplit(self.depart(nom)).query)["state"][0]
@@ -92,12 +92,13 @@ class Maison:
 @pytest.fixture
 def maison(monkeypatch, tmp_path, cle):
     for name, value in {"ROSETTA_AUTH": "oidc", "ROSETTA_ISSUER": ISSUER, "ROSETTA_EXTERNAL_URL": HOTE,
-                        "ROSETTA_YOUTUBE_DATA": str(tmp_path)}.items():
+                        "ROSETTA_YOUTUBE_DATA": str(tmp_path), "ROSETTA_GOOGLE_DATA": str(tmp_path / "google")}.items():
         monkeypatch.setenv(name, value)
     for name in ("ROSETTA_AUDIENCE", "ROSETTA_ADDONS", "ROSETTA_TRUSTED_ISSUERS", "TZ"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(auth_module.BearerJWTMiddleware, "_signing_key", lambda self, token: cle.public_key())
-    (tmp_path / "client_secret.json").write_text(
+    (tmp_path / "google").mkdir()
+    (tmp_path / "google" / "client_secret.json").write_text(
         json.dumps({"web": {"client_id": "client-invente", "client_secret": "secret-invente-91"}}))
     google = GoogleSimule()
     google.time = time.time()
@@ -128,7 +129,7 @@ def test_le_depart_ne_demande_que_la_portee_youtube(maison):
     assert query["scope"] == PORTEE
     assert query["access_type"] == "offline"
     assert query["prompt"] == "consent"
-    assert query["redirect_uri"] == f"{HOTE}/youtube/callback"
+    assert query["redirect_uri"] == f"{HOTE}/google/callback"
     assert query["client_id"] == "client-invente"
     assert "include_granted_scopes" not in query
 
@@ -251,7 +252,7 @@ def test_google_injoignable_la_reponse_dit_de_reessayer_sans_adresse(maison):
 @pytest.mark.parametrize("contenu", [None, "pas du json", '{"web": {}}'])
 def test_sans_fichier_client_non_provisionne_et_le_reste_du_hub_marche(maison, contenu):
     maison.accorder()
-    fichier = maison.dossier / "client_secret.json"
+    fichier = maison.dossier / "google" / "client_secret.json"
     fichier.unlink()
     if contenu is not None:
         fichier.write_text(contenu)
@@ -280,15 +281,15 @@ def _retour(maison, cas: str, monkeypatch):
         google.no_refresh_token = True
         return maison.accorder(), 502, "sans_jeton"
     if cas == "erreur-navigateur":
-        return maison.navigateur("/youtube/callback", "camille", state=maison.ticket(), error="server_error"), 502, "server_error"
+        return maison.navigateur("/google/callback", "camille", state=maison.ticket(), error="server_error"), 502, "server_error"
     if cas == "erreur-illisible":
-        page = maison.navigateur("/youtube/callback", "camille", state=maison.ticket(), error="<script>x</script>")
+        page = maison.navigateur("/google/callback", "camille", state=maison.ticket(), error="<script>x</script>")
         assert "<script>" not in page.text
         return page, 502, "inconnu"
     if cas == "erreur-de-41-caracteres":
-        return maison.navigateur("/youtube/callback", "camille", state=maison.ticket(), error="a" * 41), 502, "inconnu"
+        return maison.navigateur("/google/callback", "camille", state=maison.ticket(), error="a" * 41), 502, "inconnu"
     if cas == "ni-code-ni-erreur":
-        return maison.navigateur("/youtube/callback", "camille", state=maison.ticket()), 502, "inconnu"
+        return maison.navigateur("/google/callback", "camille", state=maison.ticket()), 502, "inconnu"
     if cas == "echange-refuse":
         google.token_error = (400, {"error": "invalid_client"})
         return maison.accorder(), 502, "invalid_client"
@@ -298,28 +299,28 @@ def _retour(maison, cas: str, monkeypatch):
     if cas == "echange-injoignable":
         retour = google.authorize(maison.depart(), "camille")
         google.outage = (-1e12, 1e12)
-        return maison.navigateur("/youtube/callback", "camille", **retour), 502, "injoignable"
+        return maison.navigateur("/google/callback", "camille", **retour), 502, "injoignable"
     if cas == "sans-ticket":
-        return maison.navigateur("/youtube/callback", "camille", code="x"), 400, "Lien expiré"
+        return maison.navigateur("/google/callback", "camille", code="x"), 400, "Flux invalide ou expiré"
     if cas == "ticket-altere":
-        return maison.navigateur("/youtube/callback", "camille", code="x", state=maison.ticket()[:-4] + "AAAA"), 400, "Lien expiré"
+        return maison.navigateur("/google/callback", "camille", code="x", state=maison.ticket()[:-4] + "AAAA"), 400, "Lien expiré"
     if cas in ("ticket-autre-moitie", "ticket-sans-moitie"):
         half = "history" if cas == "ticket-autre-moitie" else None
         sign = _common.state_codec(lambda: str(maison.dossier), half)[0]
-        return maison.navigateur("/youtube/callback", "camille", code="x", state=sign("camille")), 400, "Lien expiré"
+        return maison.navigateur("/google/callback", "camille", code="x", state="youtube-playlists." + sign("camille")), 400, "Lien expiré"
     if cas == "ticket-de-plus-de-dix-minutes":
         now = time.time
         with monkeypatch.context() as m:
             m.setattr(time, "time", lambda: now() - 602)
             retour = google.authorize(maison.depart(), "camille")
-        return maison.navigateur("/youtube/callback", "camille", **retour), 400, "Lien expiré"
+        return maison.navigateur("/google/callback", "camille", **retour), 400, "Lien expiré"
     if cas == "autre-personne":
         retour = google.authorize(maison.depart(), "camille")
-        return (maison.navigateur("/youtube/callback", "dominique", **retour), 403,
+        return (maison.navigateur("/google/callback", "dominique", **retour), 403,
                 "Ce retour n'appartient pas à la personne connectée.")
     if cas == "personne-connectee-absente":
         retour = google.authorize(maison.depart(), "camille")
-        return maison.navigateur("/youtube/callback", None, **retour), 403, "Cette page passe par le SSO"
+        return maison.navigateur("/google/callback", None, **retour), 403, "Cette page passe par le SSO"
     raise AssertionError(cas)
 
 
@@ -341,10 +342,10 @@ def test_un_retour_qui_echoue_laisse_l_accord_precedent_intact(maison, monkeypat
 
 def test_un_ticket_deja_servi_est_refuse_et_n_ecrit_rien(maison):
     retour = maison.google.authorize(maison.depart(), "camille")
-    assert maison.navigateur("/youtube/callback", "camille", **retour).status_code == 200
+    assert maison.navigateur("/google/callback", "camille", **retour).status_code == 200
     avant = maison.fiche().read_bytes()
     rejeu = maison.google.authorize(f"{HOTE}/x?state={retour['state']}&scope={PORTEE}", "camille")
-    page = maison.navigateur("/youtube/callback", "camille", **rejeu)
+    page = maison.navigateur("/google/callback", "camille", **rejeu)
     assert (page.status_code, "Lien expiré" in page.text) == (400, True)
     assert f'href="{ADRESSE}"' in page.text
     assert maison.fiche().read_bytes() == avant
@@ -352,8 +353,8 @@ def test_un_ticket_deja_servi_est_refuse_et_n_ecrit_rien(maison):
 
 def test_un_retour_d_un_autre_ne_brule_pas_le_ticket(maison):
     retour = maison.google.authorize(maison.depart(), "camille")
-    assert maison.navigateur("/youtube/callback", "dominique", **retour).status_code == 403
-    assert maison.navigateur("/youtube/callback", "camille", **retour).status_code == 200
+    assert maison.navigateur("/google/callback", "dominique", **retour).status_code == 403
+    assert maison.navigateur("/google/callback", "camille", **retour).status_code == 200
 
 
 def test_sans_personne_connectee_le_depart_est_refuse(maison):
@@ -435,7 +436,7 @@ ETATS = [
      "Rien n'a été changé. Réessayer plus tard. Code : code_invente_de_quarante_caracteres_1234.", None),
     ("autre", 403, "Accès refusé", "Ce retour n'appartient pas à la personne connectée.", None),
     ("absente", 500, "Configuration absente",
-     "Le client Google de cet addon n'est pas installé : c'est à l'administrateur de le faire.", None),
+     "Le client Google de la maison n'est pas installé : c'est à l'administrateur de le faire.", None),
     ("sans-sso", 403, "Accès refusé", "Cette page passe par le SSO de la maison — pas par la porte de service.", None),
 ]
 

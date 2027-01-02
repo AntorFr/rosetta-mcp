@@ -372,7 +372,7 @@ def test_une_machine_est_refusee_par_chaque_outil(m, outil):
 
 @pytest.mark.parametrize("outil", SIX)
 def test_sans_fichier_client_chaque_outil_repond_non_provisionne(m, outil):
-    (m.dossier / "client_secret.json").unlink()
+    (m.dossier / "google" / "client_secret.json").unlink()
     m.google.requests.clear()
     reponse = appel(m, outil, **SIX[outil])
     assert "non provisionné" in reponse["error"]

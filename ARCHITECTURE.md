@@ -55,15 +55,20 @@ Every module of `src/rosetta/` outside the addons, then the addon contract and i
   mode 600), signed OAuth `state` (`state_key`/`sign_state`/`verify_state`/`state_codec`, whose optional `half` derives the key,
   AD-playlists-1), `bridged_subject` (the caller's store key through the identity bridge, `google` and `youtube`),
   `google_client` (reading of a Google OAuth client file, used by `google`, `youtube` and the trial).
-- `src/rosetta/addons/youtube.py` — the caller's YouTube playlists: the grant routes `/youtube/enroll` and
-  `/youtube/callback`, the result page of a grant (the table of states of E-1), and six tools over the YouTube Data API
+- `src/rosetta/addons/youtube.py` — the caller's YouTube playlists: the start of the two grants (`/youtube/enroll`,
+  `/youtube/history/enroll`) and their end, handed over by `_google_oauth`, the result page of a grant (the table of states of E-1),
+  the page of the history trial (`/youtube/history`, E-2), and six tools over the YouTube Data API
   that all take one path to it (`_youtube`: client file, identity, grant, access token); AD-playlists-1 to AD-playlists-6.
+- `src/rosetta/addons/_google_oauth.py` — the one connection to Google, lent by the `google` addon: its client file, the return
+  address `/google/callback`, and the registry of the uses that borrow them (AD-9, AD-connexion-1).
+- `src/rosetta/addons/_youtube_trial.py` — the history trial played on the hub: asks for the export, looks where it stands, keeps
+  the verdict without a title nor an address (AD-essai-7).
 - `src/rosetta/addons/_youtube_export.py` — Google's side of a YouTube activity export (consent address,
   tokens in memory, export job, reception of the archive); prints and writes nothing (AD-essai-1 to AD-essai-3).
   `youtube` takes its consent address, code exchange and token renewal from it, with its own scope (no PKCE there).
 - `src/rosetta/addons/_youtube_archive.py` — bounded reading of the archives in memory and their summary
   without content, `summarize(...).text()` (AD-essai-5).
-- `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (P-7),
+- `scripts/essai_youtube.py` — not part of the package nor of the image: the operator's trial command (the first form of P-7, which the hub's page replaces: AD-essai-7),
   its conversation and its three endings (AD-essai-4), over the two modules above.
 - The optional `background` of the contract (AD-10, not built yet): a coroutine run by the hub beside the addon; only `youtube` will have one.
 - Persistence: per-subject files, see `docs/donnees.md`. The hub itself keeps no state.
@@ -281,8 +286,8 @@ without a station, error payload), exercised through the four public tools.
 
 Decisions of the `rosetta-youtube` epic. Needs, journeys and vocabulary: `docs/parcours.md`; page: `docs/ecrans.md`;
 data: `docs/donnees.md`. Built so far: the trial command (AD-essai-1 to AD-essai-6) and the playlists half of the `youtube`
-addon, its grant, page and tools (AD-playlists-1 to AD-playlists-6); the history half (its routes, store, tools and the
-`background` hook) is not in the code yet. The diagram below shows both halves.
+addon, its grant, page and tools (AD-playlists-1 to AD-playlists-6), the connection shared with `google` and the trial on the hub
+(AD-connexion-1, AD-connexion-2, AD-essai-7); of the history half, the grant exists, its store, tools and the `background` hook are not in the code yet. The diagram below shows both halves.
 
 Target repositories, in merge order:
 
@@ -294,10 +299,14 @@ Target repositories, in merge order:
 ```
 agent ──JWT──► gateway ──► hub /youtube/ ──► youtube addon ──► YouTube Data API   (playlists, search)
                                                │      └──────► history/<holder>.db (read)
-browser ─SSO─► /youtube/…enroll, /google/callback ┤
+browser ─SSO─► /youtube/…enroll and /history,  │
+               /google/callback ───────────────┤
                                                └─ users/<holder>.json (two grants)
 hub lifespan ─► daily collection ──► Data Portability API ──► signed archive ──► history/<holder>.db (write)
 ```
+
+The last line is not built. What calls the Data Portability API today is the trial: the return of the history grant asks the export,
+`/youtube/history` follows it and reads the archive, and both write `trial` in `users/<holder>.json` (AD-essai-7).
 
 Durable state is on the `/data` volume only; access tokens and the archive being read are in memory and may be lost.
 
@@ -380,7 +389,7 @@ Facts read in Google's documentation on 2026-12-26: `myactivity.youtube` is a *r
 start time; one export per 24 hours; grant of 30 or 180 days; 7 days only while the application is in *Testing*, hence
 "in production"; archive addresses valid 6 hours, data 14 days.
 **Verdict (2027-01-01): access open.** The operator played the trial in production, from the hub's page (AD-essai-7), not from his workstation (his decision of
-2026-12-27): the unverified application "in production" obtained the restricted scope. The history half is built; AD-15 does not apply.
+2026-12-27): the unverified application "in production" obtained the restricted scope. So the history half is to be built as designed (its store, tools and collection are not in the code yet); AD-15 does not apply.
 
 ### AD-15 — If Google refuses the history access, the operator decides then
 Binds: B-15, B-19. Prevents: building an import nobody may need.
@@ -479,10 +488,26 @@ address. The trial is kept under `trial` in the holder's record; Google is asked
 Both pages sit behind the SSO. The page is the trial's instrument, its verdict given: the history tranche replaces it by the E-1 "Historique ouvert" state and the collection (AD-10).
 The command of AD-essai-1 to AD-essai-4 stays in the repository, unused.
 
+### AD-connexion-1 — A return is handed to its use, and each use checks its own ticket
+Binds: AD-8, AD-9, `_google_oauth.py`, `google.py`, `youtube.py`. Prevents: a shared return address through which one use writes, or burns, the grant of another.
+Rule: the return reads the name before the first dot of the `state`. A registered name gets the whole request and its ticket, and does every check of AD-playlists-1 itself; nothing was read nor written before.
+Any other `state` (no name, an unknown name) is treated as `google`'s own, whose tickets hold no dot: `google` refuses a `state` that holds one before checking it (an empty name would otherwise be skipped by the decoding). The three keys differ (`google`'s `state.key`; `youtube`'s, derived per half),
+so a ticket under another name, in any direction among the three uses, or a `youtube` ticket with its name removed, is refused with 400 and its page, writes no grant and leaves the ticket usable in its true form. A missing or unknown name gets
+`google`'s page (« Flux invalide ou expiré »), not E-1: the hub cannot tell whose it was.
+What the trial records on a refusal by Google is written only for the person named by a ticket that passed the checks.
+The return sits behind the SSO of the ingress (`Remote-User`), which a `youtube` grant requires where `google`'s does without.
+The return is a route of `google`: a hub started with `ROSETTA_ADDONS` naming `youtube` without `google` cannot finish a YouTube grant; `README.md` and `docs/addons.md` say to name both.
+Rejected: a route of `_google_oauth`'s own (one more address at Google and at the ingress, the very cost the operator refused on 2026-12-27).
+
+### AD-connexion-2 — The stub hub opens each state of E-2
+Binds: E-2, AD-playlists-3. Prevents: a page delivered without having been seen, its real states taking hours.
+Rule: the rendering of E-2 is a function of the trial kept, apart from the route that asks Google; the stub calls it with invented trials at
+`/bouchon/etats/<name>` (names in `docs/ecrans.md`). The journey is played on it too: an export ready after a minute, an invented archive, and on the consent page a fourth answer, the application blocked by Google.
+
 ### Interfaces of `youtube`
 
-Both halves as designed. Built today: the six playlist tools and the two playlists routes; `history_search`,
-`history_status` and the two history routes are not in the code yet.
+Both halves as designed. Built today: the six playlist tools and the browser routes below; `history_search` and
+`history_status` are not in the code yet.
 
 Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling addons; instants are ISO 8601, and a bare date is read in `TZ`, `from` and `to` both included.
 
@@ -497,7 +522,7 @@ Tools, at `/youtube/`; a failure is `{"error": …}` in French, like the sibling
 | `history_search` | words?, from? (start date), to? (end date), limit? (at least words or one date) | views, newest first; whether more match; how far history is known; grant (AD-13) |
 | `history_status` | — | how far history is known, number of views, oldest one, export under way, grant (AD-13) |
 
-Trial command (P-7): `python scripts/essai_youtube.py --client <downloaded client file> [--export <number>]`; endings and codes in AD-essai-4. What it prints when open (invented figures):
+Trial command (kept, unused: AD-essai-7): `python scripts/essai_youtube.py --client <downloaded client file> [--export <number>]`; endings and codes in AD-essai-4. What it prints when open (invented figures):
 
 ```
 Export demandé à 10:35, numéro 1f0c…e2. Si la commande est coupée : python scripts/essai_youtube.py --client … --export 1f0c…e2
@@ -543,7 +568,7 @@ Binds: AD-8, AD-9, the browser routes, `_common.py`. Prevents: a second copy of 
 Rule: the addon is `src/rosetta/addons/youtube.py`, `identity = "user"`, no `required_env` (like `google`: without its client file it is mounted and answers
 "non provisionné"). The consent address, the exchange of a code and the renewal of a token come from what the trial put in the package (AD-essai-1), with the scope and the
 return address as arguments; nothing of it is copied. The enrolment asks the single scope `https://www.googleapis.com/auth/youtube`, `access_type=offline`, `prompt=consent`.
-The `state` keeps the common format; its signing key is derived from `state.key` and the name of the half (`HMAC(state.key, half)`), by an optional argument of
+The ticket inside the `state` (`<use>.<ticket>`, AD-8) keeps the common format; its signing key is derived from `state.key` and the name of the half (`HMAC(state.key, half)`), by an optional argument of
 `state_codec` whose absence leaves `google` and `withings` byte for byte as they are. So a ticket of one half is an invalid ticket for the other, with no new field.
 The return is examined in this order: somebody is signed in (no `Remote-User`: refused, stricter than `google`, since both routes are behind the SSO), the ticket, the person (`retour_d_un_autre`), its single use, the client file, Google's `error`, the exchange, the scopes granted. The record is written only
 after the last one, by `write_user`, on the file read again at that instant and with no wait between reading and writing: the other half's grant is kept.
@@ -561,7 +586,7 @@ youtube.com), `accessNotConfigured` or `SERVICE_DISABLED` ("non provisionné": t
 ### AD-playlists-3 — E-1 is a table of states, and the stub hub opens each one
 Binds: E-1, the stub. Prevents: a page state nobody can look at, and a test door in the image.
 Rule: the states of E-1 (glyph, title, text, HTTP status, link or not) are one table in `youtube.py`, rendered by `enrol_page` without a new style (the link keeps the card's text colour, `color:inherit`, readable in dark); the two states only the history provokes are in it from now on, and
-the next slice calls them. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most; what is shown otherwise, and the codes of the addon's own, are in `docs/ecrans.md`.
+the trial on the hub already calls « duration "once" chosen » (AD-essai-7), « history granted » waits for the history tranche. Everything that comes from outside (Google's code) is shown only if it is made of 40 lower-case letters, digits or `_` at most; what is shown otherwise, and the codes of the addon's own, are in `docs/ecrans.md`.
 `tests/hub_youtube_bouchon.py <port>` starts the real hub, its token check included, with the fake Google (AD-essai-6) behind the addon, and adds outside the hub's code:
 `/bouchon`, a page listing everything below; `/bouchon/etats/<name>`, each state of E-1 rendered by the addon's own function, `<name>` being given in `docs/ecrans.md`; a local consent page (accept, decline, fail) to which the
 enrolment redirects; two invented holders, chosen for the browser at `/bouchon/qui/<name>` (which sets the `Remote-User` the SSO would set), and for each a token, plus a token bearing only
