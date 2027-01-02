@@ -3,7 +3,8 @@
     python tests/hub_youtube_bouchon.py <port>     # then open http://127.0.0.1:<port>/bouchon
 
 Not collected by pytest, not in the image. What it adds is outside the hub's code, under `/bouchon`: every
-state of E-1, a local consent page, two invented holders, their tokens and the switches of the fake.
+state of E-1 and E-2, a local consent page, two invented holders, their tokens and the switches of the fake.
+The history trial plays whole from `/youtube/history`: the export is ready after a minute, its archive is invented.
 The store is a fresh temporary folder, unless ROSETTA_YOUTUBE_DATA names one. Nothing leaves the machine.
 """
 
@@ -30,6 +31,7 @@ from starlette.routing import Route
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import archives_youtube  # noqa: E402
 from google_simule import GoogleSimule, entry, playlist, video  # noqa: E402
 
 ISSUER = "https://sso.exemple.test"
@@ -48,6 +50,25 @@ STATES = {
     "absente": ("absente", {}),
     "sans-sso": ("sans-sso", {}),
 }
+
+
+def trials() -> dict:
+    """E-2: name -> the trial kept, all invented. The summary is the one of an invented archive, plus a long line."""
+    from rosetta.addons import _youtube_trial as trial
+    from rosetta.addons._youtube_archive import summarize
+
+    summary = summarize([archives_youtube.archive("fr")]).text().splitlines()
+    long_line = "90 608 YouTube | YouTube | YouTube watch history | – | adresse watch | « Watched » (vu, en)"
+    words = ("Mots de Google : admin_policy_enforced — " + "Cette application inventée est bloquée par Google. " * 5
+             + "reference_inventee_" * 12)[:520]
+    return {
+        "essai-aucun": None,
+        "essai-cours": {"job": "export-invente", "requested_at": 1813831200},
+        "essai-ouvert": trial.ended(trial.OPEN, "Export prêt, au plus 2 h 05 après la demande.", *summary, long_line),
+        "essai-refuse": trial.ended(trial.REFUSED, words),
+        "essai-sans-verdict": trial.ended(trial.UNDECIDED, "Mots de Google : PERMISSION_DENIED — API inventée non activée",
+                                          trial._OVERSIGHTS["SERVICE_DISABLED"]),
+    }
 
 
 def jwks_server(key) -> str:
@@ -76,14 +97,16 @@ def build(port: int):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     data = Path(os.environ.get("ROSETTA_YOUTUBE_DATA") or tempfile.mkdtemp(prefix="bouchon-youtube-"))
     os.environ.update(ROSETTA_AUTH="oidc", ROSETTA_ISSUER=ISSUER, ROSETTA_EXTERNAL_URL=base,
-                      ROSETTA_JWKS_URI=jwks_server(key), ROSETTA_YOUTUBE_DATA=str(data))
+                      ROSETTA_JWKS_URI=jwks_server(key), ROSETTA_YOUTUBE_DATA=str(data),
+                      ROSETTA_GOOGLE_DATA=str(data / "google"))
     for name in ("ROSETTA_AUDIENCE", "ROSETTA_TRUSTED_ISSUERS", "ROSETTA_ADDONS"):
         os.environ.pop(name, None)
 
     from rosetta.addons import _youtube_export as export
     from rosetta.main import app as hub
 
-    google = GoogleSimule()
+    google = GoogleSimule([archives_youtube.archive("fr")])
+    google.export_seconds = 60.0
     google.playlists["camille"] = [playlist("PL-voile", "Voile", "private", 12), playlist("PL-pain", "Pain au levain", "unlisted", 3),
                                    playlist("PL-jardin", "Jardin", "public", 1)]
     google.playlists["camille"] += [playlist(f"PL-{n}", f"Liste inventée {n}", "private", n) for n in range(4, 54)]
@@ -105,8 +128,8 @@ def build(port: int):
     export._transport = httpx.MockTransport(handle)
     export.AUTH_URL = f"{base}/bouchon/consentement"
     youtube = sys.modules["rosetta.addons.youtube"]
-    client_file = data / "client_secret.json"
-    data.mkdir(parents=True, exist_ok=True)
+    client_file = data / "google" / "client_secret.json"
+    client_file.parent.mkdir(parents=True, exist_ok=True)
 
     def put_client_file() -> None:
         client_file.write_text(json.dumps({"web": {"client_id": "client-invente.apps.example", "client_secret": "secret-invente"}}))
@@ -130,8 +153,10 @@ def build(port: int):
     async def index(request):
         return page("Hub simulé de youtube", "<p>Connecté : " + html.escape(request.cookies.get(COOKIE) or "personne") + "</p>"
                     + "<h2>Personnes</h2>" + links([(f"/bouchon/qui/{n}", f"Se connecter : {n}") for n in HOLDERS] + [("/bouchon/qui/personne", "Se déconnecter")])
-                    + "<h2>Accord</h2>" + links([("/youtube/enroll", "Donner l'accord des playlists"), ("/bouchon/jetons", "Jetons")])
+                    + "<h2>Accord</h2>" + links([("/youtube/enroll", "Donner l'accord des playlists"),
+                                                 ("/youtube/history", "Essai de l'historique"), ("/bouchon/jetons", "Jetons")])
                     + "<h2>États de E-1</h2>" + links([(f"/bouchon/etats/{n}", n) for n in STATES])
+                    + "<h2>États de E-2</h2>" + links([(f"/bouchon/etats/{n}", n) for n in trials()])
                     + "<h2>Interrupteurs</h2>" + links([(f"/bouchon/retirer/{n}", f"Retirer l'accord chez Google : {n}") for n in HOLDERS]
                                                        + [("/bouchon/fichier-client/absent", "Retirer le fichier client"),
                                                           ("/bouchon/fichier-client/present", "Reposer le fichier client"),
@@ -140,6 +165,9 @@ def build(port: int):
                                                           ("/bouchon/quota/retabli", "Rétablir les quotas")]))
 
     async def state(request):
+        kept = trials()
+        if request.path_params["name"] in kept:
+            return youtube.trial_page(kept[request.path_params["name"]])
         if request.path_params["name"] not in STATES:
             return HTMLResponse("état inconnu", 404)
         name, arguments = STATES[request.path_params["name"]]
@@ -151,7 +179,8 @@ def build(port: int):
         state_ = request.query_params["state"]
         accepted = google.authorize(str(request.url), account)
         answers = [("Accepter", accepted), ("Refuser", {"error": "access_denied", "state": state_}),
-                   ("Faire échouer Google", {"error": "server_error", "state": state_})]
+                   ("Faire échouer Google", {"error": "server_error", "state": state_}),
+                   ("application bloquée par Google", {"error": "admin_policy_enforced", "state": state_})]
         return page("Consentement simulé", f"<p>Compte Google : {html.escape(account)}</p>"
                     + links([(f"{back}?{urlencode(query)}", text) for text, query in answers]))
 

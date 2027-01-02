@@ -104,6 +104,7 @@ Gmail et Google Agenda au nom de l'appelant : lecture, brouillons, envoi, évén
 - **Autres variables** : Aucune variable obligatoire : le client OAuth se lit dans le fichier `client_secret.json` du répertoire de données (sans lui, l'addon répond « non provisionné »). Optionnelles : `ROSETTA_GOOGLE_DATA` (défaut `/data/google`), `ROSETTA_EXTERNAL_URL`, `ROSETTA_GMAIL_ACCOUNT` (défaut `0`, compte du navigateur pour les liens), `TZ`.
 - **État** : variable `ROSETTA_GOOGLE_DATA` (défaut `/data/google`) ; fichiers sous `$ROSETTA_GOOGLE_DATA/` — voir `docs/donnees.md`.
 - **Routes** : `GET /google/callback`, `GET /google/enroll`
+- **Connexion prêtée** : le fichier client et l'adresse de retour `/google/callback` servent aussi à `youtube`. Chaque usage garde sa clé, ses portées et son accord : le nom d'usage devant le `state` dit seulement qui termine l'accord.
 
 | Outil | Rôle |
 |---|---|
@@ -260,14 +261,16 @@ Données Withings de l'appelant : activité, mesures corporelles, sommeil, séan
 
 ## youtube
 
-Les playlists YouTube de l'appelant. Accord donné une fois au navigateur ; le jeton reste côté serveur. Rien de ce que rend YouTube n'est conservé.
+Les playlists YouTube de l'appelant, et l'essai d'ouverture de son historique. Accord donné une fois au navigateur ; le jeton reste côté serveur. Rien de ce que rend YouTube n'est conservé.
 
 - **Identité** : `user`
 - **Variables requises** : aucune
 - **Autres variables** : optionnelles : `ROSETTA_YOUTUBE_DATA` (défaut `/data/youtube`), `TZ` ; `ROSETTA_EXTERNAL_URL` (du hub) est nécessaire à l'accord : sans elle, l'adresse à ouvrir et le retour de Google sont inutilisables.
 - **État** : variable `ROSETTA_YOUTUBE_DATA` (défaut `/data/youtube`) ; fichiers sous `$ROSETTA_YOUTUBE_DATA/` — voir `docs/donnees.md`.
-- **Client Google** : `$ROSETTA_YOUTUBE_DATA/client_secret.json`, à poser par l'administrateur (`README.md`) ; sans lui, « non provisionné ».
-- **Routes** : `GET /youtube/callback`, `GET /youtube/enroll`
+- **Client Google** : celui de l'addon `google` (`$ROSETTA_GOOGLE_DATA/client_secret.json`, voir `README.md`) ; sans lui, « non provisionné ». L'addon n'a pas de fichier client à lui.
+- **Retour de Google** : `/google/callback`, la route de `google` : les deux addons se nomment ensemble dans `ROSETTA_ADDONS`.
+- **Routes** : `GET /youtube/enroll`, `GET /youtube/history`, `GET /youtube/history/enroll`, toutes derrière le SSO, comme `/google/callback` (sans lui, un accord YouTube finit en 403).
+- **Essai de l'historique** : `/youtube/history` demande à Google s'il ouvre l'export de l'historique, puis dit « Accès ouvert », « Accès refusé par Google » ou « Sans verdict », sans titre ni adresse. Aucun outil ne lit l'historique.
 
 | Outil | Rôle |
 |---|---|

@@ -394,9 +394,13 @@ def test_reprise_refusee_par_google_dit_quand_redemander(trial):
 def test_readme_donne_les_etapes_de_console_et_l_adresse_que_la_commande_demande(trial):
     section = (ROOT / "README.md").read_text().split("## YouTube: the history trial", 1)[1].split("\n## ", 1)[0]
     for text in ("YouTube Data API v3", "Data Portability API", "In production", "Web application",
-                 "<ROSETTA_EXTERNAL_URL>/youtube/callback", "<ROSETTA_EXTERNAL_URL>/youtube/history/callback",
+                 "<ROSETTA_EXTERNAL_URL>/google/callback",
                  "http://localhost:8714/", "python scripts/essai_youtube.py --client", "--export"):
         assert text in section, text
+    # AD-9 (2026-12-27): one return address for the hub, the old ones are declared nowhere.
+    for doc in ("README.md", "docs/addons.md"):
+        for gone in ("/youtube/callback", "/youtube/history/callback", "$ROSETTA_YOUTUBE_DATA/client_secret.json"):
+            assert gone not in (ROOT / doc).read_text(), f"{doc} : {gone}"
     _, _, record = trial.run(consent="declined")
     asked = parse_qs(urlsplit(record["opened"][0]).query)
     assert asked["redirect_uri"] == ["http://localhost:8714/"]

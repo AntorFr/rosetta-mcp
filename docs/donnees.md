@@ -91,6 +91,7 @@ No `state.key` file: the `state` of the GitHub OAuth flow is signed with a key d
 
 `google` and `withings`: `base64url(expiry.nonce.base64url(sub).sig)`, SHA-256 hexdigest over `expiry.nonce.base64url(sub)`, valid 600 s, key in `state.key`; the identifier is encoded so any identifier (dots included) comes back unchanged. The ticket serves once: the callback records its `nonce` in `state_nonces.json` (above) after a good check, and a second presentation gets the same 400 page as an expired one. Tickets of the old format (`expiry.sub.sig`) are refused.
 `github`: `base64url(sub|timestamp|sig)`, digest truncated to 32 hex characters, valid 600 s.
+`youtube`: the `google` format, sent as `<use>.<ticket>` (`youtube-playlists`, `youtube-history`) to `/google/callback`, its key derived from its own `state.key` and the half (AD-connexion-1).
 Neither ticket is persisted (only the used nonces of google, withings and youtube are); changing either format invalidates the states in flight.
 
 The four stores (google, withings, quotas, github) are read and written as before `rosetta-dependances`; `state_nonces.json` is the only new file, in google and withings.
@@ -99,7 +100,8 @@ The four stores (google, withings, quotas, github) are read and written as befor
 
 `users/<safe>.json` holds the grants, `history/<safe>.db` the views and the exports that brought them, `identity_bridge.json`,
 `state.key` and `state_nonces.json` are as for Google. The client file is `google`'s (AD-9). The trial command stores nothing; the trial played on
-the hub left a `trial` key in the record of the person who played it, which the collection removes (AD-historique-2).
+the hub left a `trial` key in the record of the person who played it, which the collection removes (AD-historique-2). That key held,
+while an export runs, `job` (its number), `requested_at` (`null` for an export asked before the trial), `retries`, then `looked_at` and `reading`; once ended, `verdict`, `lines` (the hub's sentences, Google's words, the summary) and `ended_at`, with `job`, `requested_at` and `retries` only if an export had been followed: never a token, a title, nor a video or archive address (those of `youtube.com`, `youtu.be` and `storage.googleapis.com` are masked in Google's words; AD-essai-7).
 
 ### Concepts
 

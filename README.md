@@ -142,7 +142,7 @@ work without it. The hub does not refuse to start on a missing one; an addon's
 | `IDFM_API_KEY` | `transit` | yes | none | IDFM PRIM key |
 | `API_MAREE_KEY` | `marees` | yes | none | api-maree.fr key |
 | `ROSETTA_WIND_SPOTS` | `meteo` | no | empty | named spots as JSON, `{"La Torche": "47.8367,-4.3492"}`; read per call |
-| `ROSETTA_GOOGLE_DATA` | `google` | no | `/data/google` | per-user credential store (volume) |
+| `ROSETTA_GOOGLE_DATA` | `google`, `youtube` | no | `/data/google` | per-user credential store of `google`, and the Google client file `client_secret.json` that `youtube` borrows (volume) |
 | `ROSETTA_GMAIL_ACCOUNT` | `google` | no | `0` | account index in the draft web links (`/mail/u/<this>/`) |
 | `GITHUB_CLIENT_ID` | `github` | yes | none | GitHub App client id |
 | `GITHUB_CLIENT_SECRET` | `github` | yes | none | GitHub App client secret |
@@ -153,7 +153,7 @@ work without it. The hub does not refuse to start on a missing one; an addon's
 | `WITHINGS_CLIENT_SECRET` | `withings` | yes | none | Withings OAuth app secret |
 | `ROSETTA_WITHINGS_DATA` | `withings` | no | `/data/withings` | per-user credential store (volume) |
 | `ROSETTA_QUOTAS_DATA` | `quotas` | no | `/data/quotas` | per-user credential store (volume) |
-| `ROSETTA_YOUTUBE_DATA` | `youtube` | no | `/data/youtube` | per-user grant store and the addon's `client_secret.json` (volume) |
+| `ROSETTA_YOUTUBE_DATA` | `youtube` | no | `/data/youtube` | per-user grant store (volume) |
 | `ROSETTA_QUOTAS_OWNER` | `quotas` | only with several enrolled subjects | inferred when exactly one is enrolled | whose gauges a machine token reads |
 | `ROSETTA_QUOTAS_CLIENTS` | `quotas` | no | empty = every machine identity the hub authenticated | comma-separated machine subjects allowed to read |
 | `ROSETTA_CLAUDE_UA` | `quotas` | no | `claude-code/2.1.274` | User-Agent sent to Anthropic's usage endpoint; an unrecognised one gets rate-limited |
@@ -234,7 +234,8 @@ variables read by the code against `tests/surface.json`; after an intended chang
 
 To try the `youtube` addon without Google or any secret, start its stub hub (the real hub with token checks, a fake Google
 behind the addon; `tests/`, so not in the image), then open `http://127.0.0.1:8300/bouchon`, which lists the states of the
-result page, the two invented holders, their tokens and the switches of the fake:
+result page and of the trial's page, the two invented holders, their tokens and the switches of the fake. The history trial
+plays whole from `/youtube/history` there (an invented export, ready after a minute):
 
 ```bash
 .venv/bin/python tests/hub_youtube_bouchon.py 8300
@@ -243,48 +244,59 @@ result page, the two invented holders, their tokens and the switches of the fake
 ## YouTube: the playlists
 
 The `youtube` addon reads and tidies the caller's own playlists and searches YouTube (`playlist_list`, `playlist_items`,
-`playlist_create`, `playlist_add`, `playlist_remove`, `video_search`; see `docs/addons.md`). It needs one file that nothing else
-provides: the OAuth client file of Google.
+`playlist_create`, `playlist_add`, `playlist_remove`, `video_search`; see `docs/addons.md`).
 
-### The client file, once
+### The Google client, once
 
-1. Create the OAuth client in the Google console, as in the steps below ("In the Google console, once"): type **"Web
-   application"**, in the project of the `google` addon, with `<ROSETTA_EXTERNAL_URL>/youtube/callback` among its redirect URIs
-   and **YouTube Data API v3** enabled.
-2. Put the downloaded file on the volume as `$ROSETTA_YOUTUBE_DATA/client_secret.json` (default `/data/youtube/client_secret.json`),
-   readable by uid 1000. It holds the client secret: never in the repository, the image or the environment. The file of the
-   `google` addon is not read.
+The house has **one Google client**, the one of the `google` addon: `youtube` borrows its client file and its return address.
+
+1. In the Google console (the steps are below, "In the Google console, once"), that client has
+   `<ROSETTA_EXTERNAL_URL>/google/callback` as its one return address for the hub, both APIs are enabled and the consent screen
+   is "In production".
+2. Its file is already on the volume for `google`: `$ROSETTA_GOOGLE_DATA/client_secret.json` (default
+   `/data/google/client_secret.json`), readable by uid 1000. It holds the client secret: never in the repository, the image or
+   the environment. `youtube` takes no file of its own.
 
 Without it the addon is mounted and every tool answers "non provisionné"; the rest of the hub is unaffected.
 
+The return address is a route of `google`: with `ROSETTA_ADDONS` set, name **`google` and `youtube` together**, or no YouTube
+grant can finish.
+
 Each holder then gives their grant once at `<ROSETTA_EXTERNAL_URL>/youtube/enroll`, in a browser behind the SSO: the address
-is the one the tool returns. `/youtube/enroll` and `/youtube/callback` are not protected by the hub's token: the ingress must
-put them behind its SSO (`Remote-User`).
+is the one the tool returns. These are not protected by the hub's token, and the ingress must put them all behind its SSO
+(`Remote-User`):
+
+- the two starting addresses, `/youtube/enroll` and `/youtube/history/enroll`;
+- the trial's page, `/youtube/history`;
+- the return, `/google/callback`: without the SSO there, a YouTube grant ends in 403.
 
 ## YouTube: the history trial
 
-Before anything is built on the YouTube history, one command asks Google, with your own account, whether it opens the export
-of that history (`scripts/essai_youtube.py`, run on your workstation; it is not in the image). The `youtube` addon does not
-read the history yet. The command reads the export in memory,
-keeps neither token nor archive, never revokes anything, and prints no video title, channel name or video address.
+A trial asks Google whether it opens the export of your YouTube history to your own account; it was played on 2027-01-01 and
+the access is open (`ARCHITECTURE.md`, AD-14). The `youtube` addon does not read the history yet.
 
 ### In the Google console, once
 
 1. Open the Google Cloud project that already serves the `google` addon.
 2. Enable the two APIs (the command's messages call this step « activer les deux API »): **YouTube Data API v3** and **Data Portability API**.
 3. On the OAuth consent screen, set the publication status to **"In production"** (in *Testing*, a grant ends after 7 days).
-4. Create an OAuth client (« client OAuth » in the command's messages) of type **"Web application"** with these three authorised
-   redirect URIs (the first two serve the addon, the history one once it is built; the last one the trial):
-   - `<ROSETTA_EXTERNAL_URL>/youtube/callback`
-   - `<ROSETTA_EXTERNAL_URL>/youtube/history/callback`
-   - `http://localhost:8714/`
-5. Download its client file and keep it **outside the repository**: it holds the client secret.
+4. Use the OAuth client (« client OAuth » in the command's messages) of the `google` addon, of type **"Web application"**, with
+   `<ROSETTA_EXTERNAL_URL>/google/callback` among its authorised redirect URIs: the playlists, the history and Gmail all come
+   back there. The workstation command below also needs `http://localhost:8714/`.
 
 The application is not verified by Google: the consent screen may warn about it. Go on through **"Advanced"**.
 
 ### Run the trial
 
-From a clone of this repository, with Python ≥ 3.12:
+Open `<ROSETTA_EXTERNAL_URL>/youtube/history` in a browser behind the SSO and follow « Commencer l'essai »: on Google's page, tick
+the YouTube history and choose a duration, not « une seule fois ». The page then says « Export en préparation », possibly for
+hours, and may be closed and reopened; it ends on « Accès ouvert » (with a summary of the archive, without any title, channel
+name or video address), « Accès refusé par Google » or « Sans verdict », with Google's words.
+
+### The command on the workstation
+
+The same trial can be run without the hub, from a clone, with Python ≥ 3.12 and the downloaded client file kept **outside the
+repository**. It needs the return address `http://localhost:8714/` and port 8714 free, and keeps neither token nor archive.
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -292,31 +304,8 @@ pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
 python scripts/essai_youtube.py --client ~/path/to/client_secret.json
 ```
 
-The command opens Google's consent screen (it also prints the address): tick the YouTube history and accept for 30 days; the
-browser then says to go back to the terminal. Port 8714 of the workstation must be free. Without an answer for 15 minutes the
-command stops; if Google showed a refusal on its own page, those words are the verdict.
-
-It then asks for the export and waits, possibly for hours, saying where it stands. It prints the export's number as soon as it
-has it. **If it is cut**, run the command it printed, from the root of the clone with the virtualenv active (`. .venv/bin/activate`),
-and accept again: it follows the same export without asking for another one.
-
-```bash
-python scripts/essai_youtube.py --client ~/path/to/client_secret.json --export <number>
-```
-
-Google allows one export per 24 hours, and keeps an export's data for 14 days (its documentation, not tried): resume within
-that time.
-
-### The three endings
-
-Copy the last block as it is into the discussion of the `rosetta-youtube` epic, in the store of the development chain (not in this repository): the
-history half waits for it.
-
-| Ending | Exit code | Meaning |
-|---|---|---|
-| `ACCÈS OUVERT` | 0 | Google delivered the export: delay, format, field names, closed values with their counts, estimated number of views and oldest date. If the archive could not be received or read, the reason is said; the access is still open |
-| `ACCÈS REFUSÉ` | 1 | Google refuses this application or this scope; its words are printed |
-| `SANS VERDICT` | 2 | Nothing is concluded (consent declined or incomplete, no answer, client file, API not enabled, export already requested, failure…): the command says what to do |
+If it is cut, run the command it printed (`--export <number>` follows the same export; one export per 24 hours). It ends on
+`ACCÈS OUVERT` (exit 0), `ACCÈS REFUSÉ` (1) or `SANS VERDICT` (2).
 
 ## Deployment
 

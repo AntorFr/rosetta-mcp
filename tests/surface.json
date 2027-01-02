@@ -1,5 +1,9 @@
 {
   "env": {
+    "addons/_google_oauth.py": [
+      "ROSETTA_EXTERNAL_URL",
+      "ROSETTA_GOOGLE_DATA"
+    ],
     "addons/courrier.py": [
       "MAIL_DOMAIN",
       "MAIL_DRAFTS_FOLDER",
@@ -318,19 +322,25 @@
             "methods": [
               "GET"
             ],
-            "path": "/youtube/callback"
+            "path": "/youtube/enroll"
           },
           {
             "methods": [
               "GET"
             ],
-            "path": "/youtube/enroll"
+            "path": "/youtube/history"
+          },
+          {
+            "methods": [
+              "GET"
+            ],
+            "path": "/youtube/history/enroll"
           }
         ],
         "identity": "user",
         "open_paths": [
-          "/callback",
-          "/enroll"
+          "/enroll",
+          "/history"
         ]
       }
     },
@@ -359,8 +369,8 @@
       "/quotas/enroll",
       "/withings/callback",
       "/withings/enroll",
-      "/youtube/callback",
-      "/youtube/enroll"
+      "/youtube/enroll",
+      "/youtube/history"
     ],
     "routes": [
       {
@@ -472,14 +482,21 @@
           "GET",
           "HEAD"
         ],
-        "path": "/youtube/callback"
+        "path": "/youtube/enroll"
       },
       {
         "methods": [
           "GET",
           "HEAD"
         ],
-        "path": "/youtube/enroll"
+        "path": "/youtube/history"
+      },
+      {
+        "methods": [
+          "GET",
+          "HEAD"
+        ],
+        "path": "/youtube/history/enroll"
       }
     ],
     "user_only_prefixes": [
