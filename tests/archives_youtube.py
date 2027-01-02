@@ -11,6 +11,8 @@ _TEXTS = {
     "fr": {
         "watched": "Vous avez regardé",
         "liked": "Vous avez aimé",
+        "searched": "Vous avez recherché",
+        "subscribed": "Vous vous êtes abonné à",
         "unknown": "Vous avez survolé",
         "removed": "Vous avez regardé une vidéo qui a été supprimée",
         "history": "Historique des vidéos regardées",
@@ -21,6 +23,8 @@ _TEXTS = {
     "en": {
         "watched": "Watched",
         "liked": "Liked",
+        "searched": "Searched for",
+        "subscribed": "Subscribed to",
         "unknown": "Skimmed through",
         "removed": "Watched a video that has been removed",
         "history": "YouTube watch history",
@@ -70,6 +74,30 @@ def records(language: str) -> list[dict]:
     removed["title"] = texts["removed"]
     del removed["titleUrl"], removed["subtitles"]
     return [*views, like, ad, music, unknown, removed]
+
+
+def search(language: str, words: str = "voile inventée", *, number: int = 105) -> dict:
+    """One invented search on YouTube: the watch history's control, a results address."""
+    item = record(language, "searched", words, number=number)
+    item["titleUrl"] = "https://www.youtube.com/results?search_query=inventee"
+    del item["subtitles"]
+    return item
+
+
+def subscription(language: str, *, number: int = 106) -> dict:
+    """One invented subscription to a channel."""
+    item = record(language, "subscribed", CHANNEL, number=number)
+    item["titleUrl"] = "https://www.youtube.com/channel/UCinvente"
+    del item["subtitles"]
+    return item
+
+
+def address_only(language: str, *, number: int = 107) -> dict:
+    """One withdrawn video in its other shape: the "watched" label followed by the address alone (AD-historique-3)."""
+    item = record(language, "watched", "", number=number)
+    item["title"] = f"{_TEXTS[language]['watched']} {item['titleUrl']}"
+    del item["subtitles"]
+    return item
 
 
 def zipped(members: dict[str, bytes]) -> bytes:

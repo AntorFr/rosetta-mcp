@@ -1,8 +1,10 @@
-"""Bounded reading of a YouTube activity export, summed up without showing it (AD-essai-5).
+"""Bounded reading of a YouTube activity export: its summary, shown without its content
+(AD-essai-5), and its views, for the collection (AD-historique-3).
 
 The archive is untrusted input and holds a person's viewing history: it is read from
-memory, nothing is written to disk, and the summary carries no title, channel, address
-or file name of the archive.
+memory and nothing is written to disk here. The summary carries no title, channel,
+address or file name of the archive; `read_views` returns titles, channels and video
+identifiers, which go to their holder's store and nowhere else.
 """
 
 from __future__ import annotations
@@ -16,8 +18,8 @@ import zipfile
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from urllib.parse import urlsplit
+from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 # Over all the archives of one export; counted while reading, never from declared sizes.
 MAX_RECEIVED_BYTES = 200 * 1024 * 1024
@@ -191,6 +193,7 @@ class _Reading:
         self.formats: list[str] = []
         self.problems: list[str] = []
         self.activity_files = 0
+        self.empty_lists = 0
         self.html_members = 0
 
     def note(self, problem: str) -> None:
@@ -254,6 +257,27 @@ class _Reading:
         if isinstance(document, list) and any(isinstance(r, dict) and "time" in r for r in document):
             self.activity_files += 1
             self.records.extend(document)
+        elif document == []:
+            self.empty_lists += 1
+
+
+def _read(archives: list[bytes]) -> _Reading:
+    """The records of the archives of one export, within the limits; never raises on their content."""
+    reading = _Reading()
+    if sum(len(data) for data in archives) > MAX_RECEIVED_BYTES:
+        reading.note("too_large")
+        archives = []
+    for data in archives:
+        try:
+            reading.archive(data)
+        except _TooLarge:
+            reading.note("too_large")
+            break
+        except Exception:  # untrusted input: whatever it breaks is said, without the exception's text
+            reading.note("damaged")
+    if not reading.activity_files and reading.html_members:
+        reading.note("html")
+    return reading
 
 
 # --- one record --------------------------------------------------------------
@@ -447,21 +471,8 @@ def _combinations(records: list[dict], summary: Summary) -> Iterator[tuple]:
 def summarize(archives: Iterable[bytes]) -> Summary:
     """Read the archives of one export, already received, and sum them up. Never raises on their content."""
     archives = list(archives)
-    reading = _Reading()
     summary = Summary(received_bytes=sum(len(data) for data in archives))
-    if summary.received_bytes > MAX_RECEIVED_BYTES:
-        reading.note("too_large")
-        archives = []
-    for data in archives:
-        try:
-            reading.archive(data)
-        except _TooLarge:
-            reading.note("too_large")
-            break
-        except Exception:  # untrusted input: whatever it breaks, the summary says it, without the exception's text
-            reading.note("damaged")
-    if not reading.activity_files and reading.html_members:
-        reading.note("html")
+    reading = _read(archives)
     if not reading.activity_files and not reading.problems:
         reading.note("no_activity")
 
@@ -475,3 +486,112 @@ def summarize(archives: Iterable[bytes]) -> Summary:
     counts = Counter(_combinations(records, summary))
     summary.combinations = sorted((Combination(n, *key) for key, n in counts.items()), key=lambda c: (-c.count, c.text()))
     return summary
+
+
+# --- the views (AD-historique-3) ---------------------------------------------
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+@dataclass(frozen=True)
+class View:
+    """One video watched at one instant."""
+
+    watched_at: int  # microseconds since the epoch, UTC
+    video_id: str | None  # None: Google gives no address (withdrawn video)
+    title: str
+    channel: str | None
+
+
+@dataclass(frozen=True)
+class Views:
+    """The views of one export, and how many records were read to find them."""
+
+    records: int
+    views: list[View]
+
+    @property
+    def dropped(self) -> int:
+        return self.records - len(self.views)
+
+
+class UnreadableArchive(Exception):
+    """An archive that is not read whole: nothing of it is to be recorded. `problem` is a key, never a content."""
+
+    def __init__(self, problem: str) -> None:
+        super().__init__(problem)
+        self.problem = problem
+
+
+def _video_id(url: object) -> str | None:
+    """The identifier of the video an address leads to, or None if it is not the address of a video."""
+    if not isinstance(url, str):
+        return None
+    kind = _address(url)
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return None
+    path = parts.path.strip("/").split("/")
+    second = path[1] if len(path) > 1 else ""
+    if host.removeprefix("www.") == "youtu.be":
+        found = path[0]
+    elif kind == "watch":
+        found = parse_qs(parts.query).get("v", [""])[0]
+    elif kind == "shorts" or (kind == "other" and path[0] == "live" and host.removeprefix("www.").removeprefix("m.") == "youtube.com"):
+        found = second
+    else:
+        return None
+    return found if _VIDEO_ID.fullmatch(found) else None
+
+
+def _stored(text: str) -> str:
+    """The text as it can be written down: a lone surrogate, which JSON allows and UTF-8 does not, is replaced."""
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
+def _view(record: object) -> View | None:
+    """The view a record tells, or None: anything else than a video watched on YouTube."""
+    if not isinstance(record, dict) or record.get("header") != "YouTube" or record.get("details"):
+        return None
+    title = record.get("title")
+    label, plain_rest = _label(title)
+    if label is None or label[1] != "watched":
+        return None
+    instant = _when(record.get("time"))
+    if instant is None:
+        return None
+    url = record.get("titleUrl")
+    video_id = None
+    if url is not None and url != "":
+        video_id = _video_id(url)
+        if video_id is None:
+            return None
+    text = title.strip()
+    if video_id is not None:
+        # As Google writes it: the label's words are cut from the text itself, not from its folded form.
+        words = len(label[0].split())
+        parts = text.split(None, words)
+        text = parts[words] if len(parts) > words else plain_rest or text
+    subtitles = record.get("subtitles")
+    first = subtitles[0] if isinstance(subtitles, list) and subtitles else None
+    channel = first.get("name") if isinstance(first, dict) else None
+    return View(
+        watched_at=(instant - _EPOCH) // timedelta(microseconds=1),
+        video_id=video_id,
+        title=_stored(text),
+        channel=_stored(channel) if isinstance(channel, str) and channel else None,
+    )
+
+
+def read_views(archives: Iterable[bytes]) -> Views:
+    """The views of the archives of one export, already received. Raises `UnreadableArchive` if they are not read whole."""
+    reading = _read(list(archives))
+    if reading.problems:
+        raise UnreadableArchive(reading.problems[0])
+    # An empty list is an activity file in which nothing happened since the start asked.
+    if not reading.activity_files and not reading.empty_lists:
+        raise UnreadableArchive("no_activity")
+    return Views(len(reading.records), [view for record in reading.records if (view := _view(record)) is not None])
